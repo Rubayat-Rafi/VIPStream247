@@ -1,0 +1,588 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAxiosPublic } from "../../hooks/useAxiosPublic";
+import { useAxiosSecure } from "../../hooks/useAxiosSecure";
+import { buildAffiliateUrl } from "../../utils/checkoutUrl";
+
+const EMPTY_AFFILIATE = {
+  affiliateBase: "",
+  affiliateM: "",
+  defaultAffiliateA: "",
+  defaultOfferId: "21965449",
+};
+
+const EMPTY_FORM = {
+  id: "",
+  label: "",
+  name: "",
+  price: "",
+  originalPrice: "",
+  saveAmount: "",
+  monthlyNote: "",
+  period: "30 days",
+  durationDays: "30",
+  badge: "",
+  badgeColor: "green",
+  offerId: "",
+  affiliateBase: "",
+  affiliateM: "",
+};
+
+const PricingManagePage = () => {
+  const axiosPublic = useAxiosPublic();
+  const axiosSecure = useAxiosSecure();
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [editingId, setEditingId] = useState(null);
+  const [affiliateDraft, setAffiliateDraft] = useState(null);
+  const [message, setMessage] = useState({ type: "success", text: "" });
+
+  const { data: settings } = useQuery({
+    queryKey: ["site-settings"],
+    queryFn: async () => (await axiosPublic.get("/site-settings")).data,
+  });
+
+  const plans = settings?.pricingPlans || [];
+  const savedAffiliate = settings?.affiliateConfig || EMPTY_AFFILIATE;
+  const affiliateForm = affiliateDraft || savedAffiliate;
+
+  const showNotice = (text, type = "success") => {
+    setMessage({ type, text });
+    setTimeout(() => setMessage({ type: "success", text: "" }), 4000);
+  };
+
+  const saveAffiliateMutation = useMutation({
+    mutationFn: (affiliateConfig) =>
+      axiosSecure.put("/admin/site-settings", { affiliateConfig }),
+    onSuccess: (res) => {
+      const saved = res?.data?.settings?.affiliateConfig;
+      if (!saved) {
+        showNotice(
+          "Server did not return affiliateConfig. Please restart your Express backend server (npm start in server) and try again.",
+          "error"
+        );
+        return;
+      }
+      queryClient.setQueryData(["site-settings"], (old) =>
+        old ? { ...old, affiliateConfig: saved } : old
+      );
+      queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+      setAffiliateDraft(null);
+      showNotice("Global affiliate checkout settings saved!", "success");
+    },
+    onError: (err) => {
+      showNotice(
+        err?.response?.data?.error || "Failed to save affiliate settings.",
+        "error"
+      );
+    },
+  });
+
+  const savePlansMutation = useMutation({
+    mutationFn: (pricingPlans) =>
+      axiosSecure.put("/admin/site-settings", { pricingPlans }),
+    onSuccess: (res) => {
+      const updatedPlans = res?.data?.settings?.pricingPlans;
+      if (Array.isArray(updatedPlans)) {
+        queryClient.setQueryData(["site-settings"], (old) =>
+          old ? { ...old, pricingPlans: updatedPlans } : old
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+      setForm(EMPTY_FORM);
+      setEditingId(null);
+      showNotice("Pricing plans updated!", "success");
+    },
+    onError: (err) => {
+      showNotice(
+        err?.response?.data?.error || "Failed to update pricing plans.",
+        "error"
+      );
+    },
+  });
+
+  const handleAffiliateChange = (field, value) => {
+    setAffiliateDraft((prev) => ({
+      ...(prev || savedAffiliate),
+      [field]: value,
+    }));
+  };
+
+  const handleSaveAffiliate = (e) => {
+    e.preventDefault();
+    saveAffiliateMutation.mutate({
+      affiliateBase: String(affiliateForm.affiliateBase || "").trim(),
+      affiliateM: String(affiliateForm.affiliateM || "").trim(),
+      defaultAffiliateA: String(affiliateForm.defaultAffiliateA || "").trim(),
+      defaultOfferId: String(affiliateForm.defaultOfferId ?? "21965449").trim(),
+    });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const id =
+      editingId ||
+      (form.id.trim() ||
+        form.label
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-"));
+
+    const planObj = {
+      id,
+      label: form.label.trim(),
+      name: form.name.trim() || `${form.label.trim()} Pass`,
+      price: Number(form.price) || 0,
+      originalPrice: form.originalPrice ? Number(form.originalPrice) : null,
+      saveAmount: form.saveAmount ? Number(form.saveAmount) : null,
+      monthlyNote: form.monthlyNote.trim() || null,
+      period: form.period.trim() || `${form.durationDays || 30} days`,
+      durationDays: Number(form.durationDays) || 30,
+      badge: form.badge.trim() || null,
+      badgeColor: form.badge.trim() ? form.badgeColor : null,
+      offerId: form.offerId.trim(),
+      affiliateBase: form.affiliateBase.trim(),
+      affiliateM: form.affiliateM.trim(),
+      features: [
+        "24/7 Free Customer Support",
+        "Instant Account Activation",
+        "Access to Over 321+ TV Channels",
+        "Pay-Per-View (PPV) Events",
+        "No Geo-restriction",
+        "Easy Setup on All Your Devices",
+      ],
+    };
+
+    const updated = editingId
+      ? plans.map((p) => (p.id === editingId ? { ...p, ...planObj } : p))
+      : [...plans, planObj];
+
+    savePlansMutation.mutate(updated);
+  };
+
+  const handleEdit = (p) => {
+    setEditingId(p.id);
+    setForm({
+      id: p.id,
+      label: p.label || p.name,
+      name: p.name,
+      price: String(p.price ?? ""),
+      originalPrice: p.originalPrice ? String(p.originalPrice) : "",
+      saveAmount: p.saveAmount ? String(p.saveAmount) : "",
+      monthlyNote: p.monthlyNote || "",
+      period: p.period || "30 days",
+      durationDays: String(p.durationDays ?? 30),
+      badge: p.badge || "",
+      badgeColor: p.badgeColor || "green",
+      offerId: p.offerId || "",
+      affiliateBase: p.affiliateBase || "",
+      affiliateM: p.affiliateM || "",
+    });
+  };
+
+  const handleDelete = (id) => {
+    savePlansMutation.mutate(plans.filter((p) => p.id !== id));
+  };
+
+  const previewUrl = buildAffiliateUrl(
+    form,
+    "user@example.com",
+    affiliateForm,
+    affiliateForm.defaultAffiliateA || "DEMO_A"
+  );
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+          Pricing Plans &amp; Affiliate Checkout
+        </h1>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Configure global affiliate checkout settings and create/edit plans with optional Offer
+          IDs and custom base URLs.
+        </p>
+      </div>
+
+      {message.text && (
+        <div
+          className={`rounded-xl border px-4 py-2.5 text-xs ${
+            message.type === "error"
+              ? "border-red-500/30 bg-red-500/10 text-red-400"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
+
+      {/* Global Affiliate Checkout Config */}
+      <form
+        onSubmit={handleSaveAffiliate}
+        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              Global Affiliate Checkout Settings
+            </h2>
+            <p className="text-[11px] text-slate-400">
+              Used by every plan unless overridden on an individual plan below. Landing{" "}
+              <code className="text-[#16c75a]">?a=</code> and{" "}
+              <code className="text-[#16c75a]">?aff_sub3=</code> params are captured automatically.
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={saveAffiliateMutation.isPending}
+            className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-5 py-2 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
+          >
+            {saveAffiliateMutation.isPending ? "Saving..." : "Save Affiliate Settings"}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label className="block text-slate-500 mb-1">Affiliate Base URL</label>
+            <input
+              type="text"
+              value={affiliateForm.affiliateBase || ""}
+              onChange={(e) => handleAffiliateChange("affiliateBase", e.target.value)}
+              placeholder="https://affshubnet247.o18a.com/c"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-500 mb-1">Default OID (param o)</label>
+            <input
+              value={affiliateForm.defaultOfferId ?? "21965449"}
+              onChange={(e) => handleAffiliateChange("defaultOfferId", e.target.value)}
+              placeholder="21965449"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-500 mb-1">Affiliate M (param m)</label>
+            <input
+              value={affiliateForm.affiliateM || ""}
+              onChange={(e) => handleAffiliateChange("affiliateM", e.target.value)}
+              placeholder="e.g. 456"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-500 mb-1">Default Affiliate A (fallback)</label>
+            <input
+              value={affiliateForm.defaultAffiliateA || ""}
+              onChange={(e) => handleAffiliateChange("defaultAffiliateA", e.target.value)}
+              placeholder="e.g. 229014"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            />
+          </div>
+        </div>
+      </form>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 h-fit"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              {editingId ? "Edit Plan" : "Add New Plan"}
+            </h2>
+            {editingId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingId(null);
+                  setForm(EMPTY_FORM);
+                }}
+                className="text-xs text-slate-400 hover:text-white cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-500 mb-1">Short Label *</label>
+                <input
+                  required
+                  value={form.label}
+                  onChange={(e) => setForm({ ...form, label: e.target.value })}
+                  placeholder="e.g. 1 Month"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">Full Pass Name</label>
+                <input
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="1 Month Pass"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-slate-500 mb-1">Price ($) *</label>
+                <input
+                  required
+                  type="number"
+                  step="0.01"
+                  value={form.price}
+                  onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  placeholder="20.00"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">Original ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={form.originalPrice}
+                  onChange={(e) => setForm({ ...form, originalPrice: e.target.value })}
+                  placeholder="64.00"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">Save ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={form.saveAmount}
+                  onChange={(e) => setForm({ ...form, saveAmount: e.target.value })}
+                  placeholder="44.00"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-500 mb-1">Duration (Days)</label>
+                <input
+                  type="number"
+                  value={form.durationDays}
+                  onChange={(e) => setForm({ ...form, durationDays: e.target.value })}
+                  placeholder="30"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">Monthly Note</label>
+                <input
+                  value={form.monthlyNote}
+                  onChange={(e) => setForm({ ...form, monthlyNote: e.target.value })}
+                  placeholder="$13.33/month"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-500 mb-1">Badge Text</label>
+                <input
+                  value={form.badge}
+                  onChange={(e) => setForm({ ...form, badge: e.target.value })}
+                  placeholder="MOST POPULAR"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">Badge Color</label>
+                <select
+                  value={form.badgeColor}
+                  onChange={(e) => setForm({ ...form, badgeColor: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                >
+                  <option value="green">Green</option>
+                  <option value="red">Red</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Per-Plan Affiliate Overrides */}
+            <div className="border-t border-slate-200 dark:border-white/10 pt-3 space-y-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Affiliate Checkout (Per Plan)
+              </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">Offer ID (Optional)</label>
+                <input
+                  value={form.offerId}
+                  onChange={(e) => setForm({ ...form, offerId: e.target.value })}
+                  placeholder="e.g. 21965449"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">
+                  Custom Affiliate Base URL (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={form.affiliateBase}
+                  onChange={(e) => setForm({ ...form, affiliateBase: e.target.value })}
+                  placeholder="Overrides global base URL"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">Custom Affiliate M (Optional)</label>
+                <input
+                  value={form.affiliateM}
+                  onChange={(e) => setForm({ ...form, affiliateM: e.target.value })}
+                  placeholder="Overrides global m"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+
+              <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] p-3 space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Checkout URL Preview
+                </div>
+                {previewUrl ? (
+                  <p className="text-[11px] text-[#16c75a] break-all font-mono">{previewUrl}</p>
+                ) : (
+                  <p className="text-[11px] text-slate-400">
+                    Set a global or custom Affiliate Base URL to preview the generated link.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savePlansMutation.isPending}
+            className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+          >
+            {savePlansMutation.isPending ? "Saving..." : editingId ? "Update Plan" : "Add Plan"}
+          </button>
+        </form>
+
+        <div className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
+          <div className="border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
+            Active Pricing Plans ({plans.length})
+          </div>
+          <div className="divide-y divide-slate-200 dark:divide-white/[0.06]">
+            {plans.map((p) => (
+              <div
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">
+                      {p.label || p.name}
+                    </span>
+                    <span className="font-extrabold text-[#16c75a]">
+                      ${Number(p.price).toFixed(2)}
+                    </span>
+                    {p.badge && (
+                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-[#16c75a]">
+                        {p.badge}
+                      </span>
+                    )}
+                    {p.offerId && (
+                      <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                        Offer: {p.offerId}
+                      </span>
+                    )}
+                    {p.affiliateBase && (
+                      <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[10px] font-semibold text-blue-400">
+                        Custom Base
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    {p.name} · {p.durationDays || 30} days
+                    {p.saveAmount ? ` · Save $${Number(p.saveAmount).toFixed(2)}` : ""}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(p)}
+                    className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(p.id)}
+                    className="rounded-full border border-red-500/30 px-2.5 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Auto-Subscription Webhook Endpoint Card */}
+      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              Auto-Subscription Webhook Endpoint
+            </h2>
+            <p className="text-[11px] text-slate-400">
+              Send a POST request here after payment succeeds to automatically activate or renew the
+              user&apos;s plan.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const apiBase = import.meta.env.VITE_API_URL || `${window.location.origin}/api`;
+              const url = `${apiBase.replace(/\/$/, "")}/payment/offer-webhook`;
+              navigator.clipboard?.writeText(url);
+            }}
+            className="rounded-full border border-[#16c75a]/50 px-3.5 py-1.5 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/10 cursor-pointer"
+          >
+            Copy Webhook URL
+          </button>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 font-mono text-[11px] text-slate-800 dark:text-[#16c75a] break-all">
+          POST{" "}
+          {`${(import.meta.env.VITE_API_URL || `${window.location.origin}/api`).replace(
+            /\/$/,
+            ""
+          )}/payment/offer-webhook`}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-300 overflow-x-auto">
+          {`{ "email": "user@example.com", "transactionId": "TXN_123456" }`}
+        </div>
+
+        <p className="text-[11px] text-slate-400">
+          Matches the plan the user clicked (<code className="text-slate-300">lastSelectedPlan</code>
+          ), stacks remaining days on early renewals, ignores duplicate{" "}
+          <code className="text-slate-300">transactionId</code> calls, logs revenue, and fires a
+          dashboard notification. Optional secret header:{" "}
+          <code className="text-slate-300">X-Webhook-Secret</code> (set{" "}
+          <code className="text-slate-300">WEBHOOK_SECRET</code> in{" "}
+          <code className="text-slate-300">server/.env</code>).
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default PricingManagePage;

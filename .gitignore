@@ -1,0 +1,24 @@
+# Ignored documentation & local files
+readme.md
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!client/.env.example
+!server/.env.example
+server/.env
+client/.env
+
+# Dependencies & builds
+node_modules/
+client/node_modules/
+server/node_modules/
+**/node_modules/
+client/dist/
+server/dist/
+
+# Logs & OS files
+npm-debug.log*
+.DS_Store
+Thumbs.db
