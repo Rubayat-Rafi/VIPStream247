@@ -5,12 +5,13 @@
   "license": "ISC",
   "author": "",
   "type": "commonjs",
-  "main": "8000",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js",
-    "dev": "node --watch server.js"
-  },
+  "main": "server.js",
+"scripts": {
+  "test": "echo \"Error: no test specified\" && exit 1",
+  "build": "echo \"No build step\"",
+  "start": "node server.js",
+  "dev": "node --watch server.js"
+},
   "engines": {
     "node": ">=20"
   },
