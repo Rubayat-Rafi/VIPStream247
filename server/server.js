@@ -20,9 +20,8 @@ app.set("trust proxy", 1);
 const allowedOrigins = Array.from(
   new Set(
     [
-      "http://localhost:5173",
-      // "https://yourdomain.com",
-      // "https://www.yourdomain.com",
+      // "http://localhost:5173",
+      "https://v2.streamhub247.com",
       ...String(process.env.CLIENT_URL || "").split(","),
     ]
       .map((o) => o.trim().replace(/\/+$/, ""))
