@@ -4,41 +4,55 @@ const { getDb } = require("../db/mongo");
 const defaultClient = SibApiV3Sdk.ApiClient.instance;
 const apiKeyAuth = defaultClient.authentications["api-key"];
 
-function getTransactionalApi() {
-  const key = String(process.env.BREVO_API_KEY || "").trim();
+async function getTransactionalApi(smtpConfig = null) {
+  let key = String(smtpConfig?.brevoApiKey || "").trim();
+  if (!key) {
+    try {
+      const settings = await getDb()
+        .collection("site_settings")
+        .findOne({ _id: "default" }, { projection: { "smtpConfig.brevoApiKey": 1 } });
+      key = String(settings?.smtpConfig?.brevoApiKey || "").trim();
+    } catch {
+      // Fallback to env
+    }
+  }
+  if (!key) key = String(process.env.BREVO_API_KEY || "").trim();
   if (!key) return null;
   apiKeyAuth.apiKey = key;
   return new SibApiV3Sdk.TransactionalEmailsApi();
 }
 
 async function getBrandConfig() {
-  const siteUrl = String(process.env.SITE_URL || "https://vipstream247.com")
+  let settings = null;
+  try {
+    settings = await getDb().collection("site_settings").findOne(
+      { _id: "default" },
+      { projection: { brand: 1, logoUrl: 1, smtpConfig: 1 } }
+    );
+  } catch {
+    // Fallback to env defaults if DB is not ready
+  }
+
+  const smtp = settings?.smtpConfig || {};
+  const siteUrl = String(smtp.siteUrl || process.env.SITE_URL || "https://viaplaycast.com")
     .trim()
     .replace(/\/+$/, "");
   const backupUrl = String(process.env.BACKUP_SITE_URL || "")
     .trim()
     .replace(/\/+$/, "");
 
-  let settings = null;
-  try {
-    settings = await getDb().collection("site_settings").findOne(
-      { _id: "default" },
-      { projection: { brand: 1, logoUrl: 1 } }
-    );
-  } catch {
-    // Fallback to env defaults if DB is not ready
-  }
-
-  const brandName = String(settings?.brand || process.env.BRAND_NAME || "VIPStream247").trim();
+  const brandName = String(settings?.brand || process.env.BRAND_NAME || "ViaPlayCast").trim();
   const logoUrl = String(
-    settings?.logoUrl || process.env.LOGO_URL || `${siteUrl}/logo.png`
+    smtp.logoUrl || settings?.logoUrl || process.env.LOGO_URL || `${siteUrl}/logo.png`
   ).trim();
   const senderEmail = String(
-    process.env.SMTP_SENDER_EMAIL || "support@streamhubmedia.com"
+    smtp.senderEmail || process.env.SMTP_SENDER_EMAIL || "support@streamhubmedia.com"
   ).trim();
-  const senderName = String(process.env.SMTP_SENDER_NAME || brandName).trim();
+  const senderName = String(
+    smtp.senderName || process.env.SMTP_SENDER_NAME || brandName
+  ).trim();
 
-  return { siteUrl, backupUrl, brandName, logoUrl, senderEmail, senderName };
+  return { siteUrl, backupUrl, brandName, logoUrl, senderEmail, senderName, smtp };
 }
 
 function escapeHtml(val) {
@@ -54,15 +68,15 @@ function escapeHtml(val) {
  * Send subscription confirmation email via Brevo after payment completes.
  */
 async function sendSubscriptionEmail(user, subscriptionPlan, endDate, tempPassword = null) {
-  const transactionalApi = getTransactionalApi();
+  if (!user?.email) return null;
+
+  const { siteUrl, backupUrl, brandName, logoUrl, senderEmail, senderName, smtp } =
+    await getBrandConfig();
+  const transactionalApi = await getTransactionalApi(smtp);
   if (!transactionalApi) {
     console.warn("[SMTP] BREVO_API_KEY is not configured; skipping subscription email.");
     return null;
   }
-  if (!user?.email) return null;
-
-  const { siteUrl, backupUrl, brandName, logoUrl, senderEmail, senderName } =
-    await getBrandConfig();
 
   const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail();
 
@@ -379,15 +393,15 @@ async function sendSubscriptionEmail(user, subscriptionPlan, endDate, tempPasswo
  * Send subscription expiry reminder email via Brevo before the plan ends.
  */
 async function sendExpiryReminderEmail(user, daysLeft, endDate) {
-  const transactionalApi = getTransactionalApi();
+  if (!user?.email) return null;
+
+  const { siteUrl, brandName, logoUrl, senderEmail, senderName, smtp } =
+    await getBrandConfig();
+  const transactionalApi = await getTransactionalApi(smtp);
   if (!transactionalApi) {
     console.warn("[SMTP] BREVO_API_KEY is not configured; skipping expiry reminder email.");
     return null;
   }
-  if (!user?.email) return null;
-
-  const { siteUrl, brandName, logoUrl, senderEmail, senderName } =
-    await getBrandConfig();
 
   const formattedEnd = endDate
     ? new Date(endDate).toLocaleDateString("en-US", {
@@ -506,15 +520,15 @@ async function sendExpiryReminderEmail(user, daysLeft, endDate) {
  * Send password reset link email via Brevo.
  */
 async function sendPasswordResetEmail(user, resetUrl) {
-  const transactionalApi = getTransactionalApi();
+  if (!user?.email || !resetUrl) return null;
+
+  const { siteUrl, brandName, logoUrl, senderEmail, senderName, smtp } =
+    await getBrandConfig();
+  const transactionalApi = await getTransactionalApi(smtp);
   if (!transactionalApi) {
     console.warn("[SMTP] BREVO_API_KEY is not configured; skipping password reset email.");
     return null;
   }
-  if (!user?.email || !resetUrl) return null;
-
-  const { siteUrl, brandName, logoUrl, senderEmail, senderName } =
-    await getBrandConfig();
   const year = new Date().getFullYear();
 
   const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail();

@@ -68,7 +68,7 @@ const Footer = () => {
               <Link
                 key={item.to}
                 to={item.to}
-                className="hover:text-[#16c75a] transition-colors"
+                className="hover:text-[var(--accent)] transition-colors"
               >
                 {item.label}
               </Link>

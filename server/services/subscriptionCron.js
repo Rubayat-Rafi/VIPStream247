@@ -5,8 +5,17 @@ const { sendExpiryReminderEmail } = require("../utils/sendSubscriptionEmail");
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_REMINDER_DAYS = [5, 2, 1];
 
-function getReminderThresholds() {
-  const raw = String(process.env.SUB_EXPIRY_REMINDER_DAYS || "").trim();
+async function getReminderThresholds() {
+  let raw = "";
+  try {
+    const settings = await getDb()
+      .collection("site_settings")
+      .findOne({ _id: "default" }, { projection: { "smtpConfig.expiryReminderDays": 1 } });
+    raw = String(settings?.smtpConfig?.expiryReminderDays || "").trim();
+  } catch {
+    // Fallback to env
+  }
+  if (!raw) raw = String(process.env.SUB_EXPIRY_REMINDER_DAYS || "").trim();
   if (!raw) return DEFAULT_REMINDER_DAYS;
   const parsed = raw
     .split(",")
@@ -54,7 +63,7 @@ async function processSubscriptionExpiryReminders(now = new Date()) {
   try {
     const db = getDb();
     const users = db.collection("users");
-    const thresholds = getReminderThresholds();
+    const thresholds = await getReminderThresholds();
     if (!thresholds.length) return;
 
     const maxThreshold = thresholds[0];

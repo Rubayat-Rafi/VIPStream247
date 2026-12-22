@@ -80,7 +80,7 @@ const AuthPage = ({ mode = "login" }) => {
   return (
     <Container>
       <div className="mx-auto flex min-h-[calc(100vh-12rem)] max-w-md items-center justify-center py-12">
-        <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-6 sm:p-8 shadow-xl space-y-6">
+        <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-6 sm:p-8 shadow-xl space-y-6">
           <div className="text-center space-y-1.5">
             <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
               {mode === "register"
@@ -106,7 +106,7 @@ const AuthPage = ({ mode = "login" }) => {
             </div>
           )}
           {info && (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-400">
+            <div className="rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-3.5 py-2.5 text-xs text-[var(--accent)]">
               {info}
             </div>
           )}
@@ -122,7 +122,7 @@ const AuthPage = ({ mode = "login" }) => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your name"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             )}
@@ -138,7 +138,7 @@ const AuthPage = ({ mode = "login" }) => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             )}
@@ -150,7 +150,7 @@ const AuthPage = ({ mode = "login" }) => {
                     {mode === "reset" ? "New Password" : "Password"}
                   </label>
                   {mode === "login" && (
-                    <Link to="/auth/forgot" className="text-[11px] text-[#16c75a] hover:underline">
+                    <Link to="/auth/forgot" className="text-[11px] text-[var(--accent)] hover:underline">
                       Forgot your password?
                     </Link>
                   )}
@@ -161,7 +161,7 @@ const AuthPage = ({ mode = "login" }) => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             )}
@@ -177,7 +177,7 @@ const AuthPage = ({ mode = "login" }) => {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             )}
@@ -185,7 +185,7 @@ const AuthPage = ({ mode = "login" }) => {
             <button
               type="submit"
               disabled={authMutation.isPending}
-              className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] disabled:opacity-60 py-2.5 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
+              className="w-full rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 py-2.5 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
             >
               {authMutation.isPending
                 ? "Please wait..."
@@ -209,7 +209,7 @@ const AuthPage = ({ mode = "login" }) => {
                       ? `/auth/register?next=${encodeURIComponent(searchParams.get("next"))}`
                       : "/auth/register"
                   }
-                  className="text-[#16c75a] font-semibold hover:underline"
+                  className="text-[var(--accent)] font-semibold hover:underline"
                 >
                   Create an account
                 </Link>
@@ -223,14 +223,14 @@ const AuthPage = ({ mode = "login" }) => {
                       ? `/auth/login?next=${encodeURIComponent(searchParams.get("next"))}`
                       : "/auth/login"
                   }
-                  className="text-[#16c75a] font-semibold hover:underline"
+                  className="text-[var(--accent)] font-semibold hover:underline"
                 >
                   Sign in
                 </Link>
               </p>
             )}
             <p>
-              <Link to="/cate/soccer" className="text-slate-400 hover:text-[#16c75a] underline">
+              <Link to="/cate/soccer" className="text-slate-400 hover:text-[var(--accent)] underline">
                 Browse Football Schedule without signing in
               </Link>
             </p>

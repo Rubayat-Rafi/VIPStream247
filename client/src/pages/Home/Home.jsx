@@ -7,8 +7,8 @@ const Home = () => {
 
   if (authLoading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12">
-        <div className="h-64 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] animate-pulse" />
+      <div className="mx-auto max-w-[1280px] px-3 sm:px-4 md:px-5 py-4">
+        <div className="h-64 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] animate-pulse" />
       </div>
     );
   }

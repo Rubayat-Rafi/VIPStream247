@@ -34,7 +34,7 @@ const COMPARISON_ROWS = [
 function renderCellValue(val, isCentGo = false) {
   if (val === "✓") {
     return (
-      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#16c75a]/15 text-[#16c75a] font-bold">
+      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)]/15 text-[var(--accent)] font-bold">
         ✓
       </span>
     );
@@ -68,7 +68,7 @@ function PolicySections({ title, subtitle, sections, brand }) {
           {sections.map((sec) => (
             <section
               key={sec.title}
-              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 sm:p-6 space-y-3"
+              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 sm:p-6 space-y-3"
             >
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 {applyBrand(sec.title, brand)}
@@ -77,7 +77,7 @@ function PolicySections({ title, subtitle, sections, brand }) {
                 <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
                   {sec.bullets.map((b) => (
                     <li key={b} className="flex items-start gap-2.5">
-                      <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#16c75a] shrink-0" />
+                      <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[var(--accent)] shrink-0" />
                       <span>{applyBrand(b, brand)}</span>
                     </li>
                   ))}
@@ -111,12 +111,12 @@ const InfoPage = ({ pageKey = "why-us" }) => {
             <p className="text-base text-slate-500 dark:text-slate-400">Let&apos;s compare.</p>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] shadow-xl">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] shadow-xl">
             <table className="w-full min-w-[560px] text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-white/10 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <th className="px-5 py-4 font-semibold">Service</th>
-                  <th className="px-5 py-4 font-bold text-[#16c75a] bg-[#16c75a]/10">{brand}</th>
+                  <th className="px-5 py-4 font-bold text-[var(--accent)] bg-[var(--accent)]/10">{brand}</th>
                   <th className="px-5 py-4 font-semibold">Free sites</th>
                   <th className="px-5 py-4 font-semibold">Official apps</th>
                 </tr>
@@ -130,7 +130,7 @@ const InfoPage = ({ pageKey = "why-us" }) => {
                     <td className="px-5 py-3.5 font-medium text-slate-800 dark:text-slate-200">
                       {row.service}
                     </td>
-                    <td className="px-5 py-3.5 bg-[#16c75a]/5">{renderCellValue(row.centgo, true)}</td>
+                    <td className="px-5 py-3.5 bg-[var(--accent)]/5">{renderCellValue(row.centgo, true)}</td>
                     <td className="px-5 py-3.5 text-slate-600 dark:text-slate-400">
                       {renderCellValue(row.free)}
                     </td>
@@ -146,13 +146,13 @@ const InfoPage = ({ pageKey = "why-us" }) => {
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/price"
-              className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-6 py-2.5 text-sm font-bold text-slate-950 transition-colors"
+              className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-sm font-bold text-slate-950 transition-colors"
             >
               See plans
             </Link>
             <Link
               to="/auth/register"
-              className="rounded-full border border-slate-300 dark:border-white/15 px-6 py-2.5 text-sm font-semibold text-slate-800 dark:text-white hover:border-[#16c75a] transition-colors"
+              className="rounded-full border border-slate-300 dark:border-white/15 px-6 py-2.5 text-sm font-semibold text-slate-800 dark:text-white hover:border-[var(--accent)] transition-colors"
             >
               Create account
             </Link>
@@ -179,7 +179,7 @@ const InfoPage = ({ pageKey = "why-us" }) => {
             {ABOUT_SECTIONS.map((sec) => (
               <section
                 key={sec.heading}
-                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 sm:p-6 space-y-3"
+                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 sm:p-6 space-y-3"
               >
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   {applyBrand(sec.heading, brand)}
@@ -193,7 +193,7 @@ const InfoPage = ({ pageKey = "why-us" }) => {
                   <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
                     {sec.bullets.map((b) => (
                       <li key={b} className="flex items-start gap-2.5">
-                        <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#16c75a] shrink-0" />
+                        <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[var(--accent)] shrink-0" />
                         <span>{applyBrand(b, brand)}</span>
                       </li>
                     ))}
@@ -203,7 +203,7 @@ const InfoPage = ({ pageKey = "why-us" }) => {
                   <p className="text-sm text-slate-500 dark:text-slate-400">
                     {applyBrand(sec.footerNote, brand)}{" "}
                     {sec.footerLink && (
-                      <Link to={sec.footerLink.to} className="text-[#16c75a] font-semibold hover:underline">
+                      <Link to={sec.footerLink.to} className="text-[var(--accent)] font-semibold hover:underline">
                         {sec.footerLink.label}
                       </Link>
                     )}
@@ -214,7 +214,7 @@ const InfoPage = ({ pageKey = "why-us" }) => {
           </div>
 
           {/* At a glance */}
-          <section className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
+          <section className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
             <div className="border-b border-slate-200 dark:border-white/10 px-6 py-4 text-base font-bold text-slate-900 dark:text-white">
               At a glance
             </div>
@@ -247,7 +247,7 @@ const InfoPage = ({ pageKey = "why-us" }) => {
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Still need help? Live chat 24/7, or email{" "}
-              <a href="mailto:support@centgo.to" className="text-[#16c75a] hover:underline">
+              <a href="mailto:support@centgo.to" className="text-[var(--accent)] hover:underline">
                 support@centgo.to
               </a>
               .
@@ -257,8 +257,8 @@ const InfoPage = ({ pageKey = "why-us" }) => {
           <div className="space-y-6">
             {FAQ_CATEGORIES.map((group, gIdx) => (
               <section key={group.category} className="space-y-2.5">
-                <h2 className="text-base font-bold text-[#16c75a] px-1">{group.category}</h2>
-                <div className="divide-y divide-slate-200 dark:divide-white/[0.06] rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
+                <h2 className="text-base font-bold text-[var(--accent)] px-1">{group.category}</h2>
+                <div className="divide-y divide-slate-200 dark:divide-white/[0.06] rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
                   {group.items.map((item, iIdx) => {
                     const key = `${gIdx}-${iIdx}`;
                     const isOpen = openFaq === key;
@@ -272,7 +272,7 @@ const InfoPage = ({ pageKey = "why-us" }) => {
                           <span>{applyBrand(item.q, brand)}</span>
                           <svg
                             className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
-                              isOpen ? "rotate-180 text-[#16c75a]" : ""
+                              isOpen ? "rotate-180 text-[var(--accent)]" : ""
                             }`}
                             fill="none"
                             viewBox="0 0 24 24"
@@ -288,7 +288,7 @@ const InfoPage = ({ pageKey = "why-us" }) => {
                             {item.link && (
                               <Link
                                 to={item.link.to}
-                                className="inline-block text-xs font-semibold text-[#16c75a] hover:underline"
+                                className="inline-block text-xs font-semibold text-[var(--accent)] hover:underline"
                               >
                                 {item.link.label} →
                               </Link>

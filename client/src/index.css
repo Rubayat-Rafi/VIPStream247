@@ -8,6 +8,8 @@
 
 @layer base {
   :root {
+    --accent: #16c75a;
+    --accent-hover: #19d863;
     --bg-primary: #f8fafc;
     --bg-surface: #ffffff;
     --bg-elevated: #f1f5f9;
@@ -18,7 +20,7 @@
 
   .dark {
     --bg-primary: #0b0f17;
-    --bg-surface: #111827;
+    --bg-surface: #11151e;
     --bg-elevated: #172033;
     --border-subtle: rgba(255, 255, 255, 0.08);
     --text-primary: #f8fafc;

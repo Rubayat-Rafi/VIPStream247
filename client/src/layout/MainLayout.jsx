@@ -40,7 +40,7 @@ const MainLayout = () => {
     <div className="bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <Navbar />
       <SearchModal />
-      <main className="">
+      <main className=" min-h-[calc(100vh-254px)] ">
         <Outlet />
       </main>
       <Footer />

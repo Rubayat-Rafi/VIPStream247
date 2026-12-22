@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAxiosPublic } from "../../hooks/useAxiosPublic";
 import { useAxiosSecure } from "../../hooks/useAxiosSecure";
 import { buildAffiliateUrl } from "../../utils/checkoutUrl";
+import ConfirmDeleteModal from "../../components/ConfirmDeleteModal/ConfirmDeleteModal";
 
 const EMPTY_AFFILIATE = {
   affiliateBase: "",
@@ -35,6 +36,7 @@ const PricingManagePage = () => {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [affiliateDraft, setAffiliateDraft] = useState(null);
+  const [deletePlanTarget, setDeletePlanTarget] = useState(null);
   const [message, setMessage] = useState({ type: "success", text: "" });
 
   const { data: settings, isLoading: isLoadingSettings } = useQuery({
@@ -91,6 +93,7 @@ const PricingManagePage = () => {
       queryClient.invalidateQueries({ queryKey: ["site-settings"] });
       setForm(EMPTY_FORM);
       setEditingId(null);
+      setDeletePlanTarget(null);
       showNotice("Pricing plans updated!", "success");
     },
     onError: (err) => {
@@ -218,7 +221,7 @@ const PricingManagePage = () => {
           className={`rounded-xl border px-4 py-2.5 text-xs ${
             message.type === "error"
               ? "border-red-500/30 bg-red-500/10 text-red-400"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+              : "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]"
           }`}
         >
           {message.text}
@@ -228,7 +231,7 @@ const PricingManagePage = () => {
       {/* Global Affiliate Checkout Config */}
       <form
         onSubmit={handleSaveAffiliate}
-        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4"
+        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -237,14 +240,14 @@ const PricingManagePage = () => {
             </h2>
             <p className="text-[11px] text-slate-400">
               Used by every plan unless overridden on an individual plan below. Landing{" "}
-              <code className="text-[#16c75a]">?a=</code> and{" "}
-              <code className="text-[#16c75a]">?aff_sub3=</code> params are captured automatically.
+              <code className="text-[var(--accent)]">?a=</code> and{" "}
+              <code className="text-[var(--accent)]">?aff_sub3=</code> params are captured automatically.
             </p>
           </div>
           <button
             type="submit"
             disabled={saveAffiliateMutation.isPending}
-            className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-5 py-2 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
+            className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-2 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
           >
             {saveAffiliateMutation.isPending ? "Saving..." : "Save Affiliate Settings"}
           </button>
@@ -258,7 +261,7 @@ const PricingManagePage = () => {
               value={affiliateForm.affiliateBase || ""}
               onChange={(e) => handleAffiliateChange("affiliateBase", e.target.value)}
               placeholder="https://affshubnet247.o18a.com/c"
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
           <div>
@@ -267,7 +270,7 @@ const PricingManagePage = () => {
               value={affiliateForm.defaultOfferId ?? "21965449"}
               onChange={(e) => handleAffiliateChange("defaultOfferId", e.target.value)}
               placeholder="21965449"
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
           <div>
@@ -276,7 +279,7 @@ const PricingManagePage = () => {
               value={affiliateForm.affiliateM || ""}
               onChange={(e) => handleAffiliateChange("affiliateM", e.target.value)}
               placeholder="e.g. 456"
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
           <div>
@@ -285,7 +288,7 @@ const PricingManagePage = () => {
               value={affiliateForm.defaultAffiliateA || ""}
               onChange={(e) => handleAffiliateChange("defaultAffiliateA", e.target.value)}
               placeholder="e.g. 229014"
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
         </div>
@@ -294,7 +297,7 @@ const PricingManagePage = () => {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 h-fit"
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4 h-fit"
         >
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -323,7 +326,7 @@ const PricingManagePage = () => {
                   value={form.label}
                   onChange={(e) => setForm({ ...form, label: e.target.value })}
                   placeholder="e.g. 1 Month"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -332,7 +335,7 @@ const PricingManagePage = () => {
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="1 Month Pass"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -347,7 +350,7 @@ const PricingManagePage = () => {
                   value={form.price}
                   onChange={(e) => setForm({ ...form, price: e.target.value })}
                   placeholder="20.00"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -358,7 +361,7 @@ const PricingManagePage = () => {
                   value={form.originalPrice}
                   onChange={(e) => setForm({ ...form, originalPrice: e.target.value })}
                   placeholder="64.00"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -369,7 +372,7 @@ const PricingManagePage = () => {
                   value={form.saveAmount}
                   onChange={(e) => setForm({ ...form, saveAmount: e.target.value })}
                   placeholder="44.00"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -382,7 +385,7 @@ const PricingManagePage = () => {
                   value={form.durationDays}
                   onChange={(e) => setForm({ ...form, durationDays: e.target.value })}
                   placeholder="30"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -391,7 +394,7 @@ const PricingManagePage = () => {
                   value={form.monthlyNote}
                   onChange={(e) => setForm({ ...form, monthlyNote: e.target.value })}
                   placeholder="$13.33/month"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -403,7 +406,7 @@ const PricingManagePage = () => {
                   value={form.badge}
                   onChange={(e) => setForm({ ...form, badge: e.target.value })}
                   placeholder="MOST POPULAR"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -411,7 +414,7 @@ const PricingManagePage = () => {
                 <select
                   value={form.badgeColor}
                   onChange={(e) => setForm({ ...form, badgeColor: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 >
                   <option value="green">Green</option>
                   <option value="red">Red</option>
@@ -431,7 +434,7 @@ const PricingManagePage = () => {
                   value={form.offerId}
                   onChange={(e) => setForm({ ...form, offerId: e.target.value })}
                   placeholder="e.g. 21965449"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
@@ -444,7 +447,7 @@ const PricingManagePage = () => {
                   value={form.affiliateBase}
                   onChange={(e) => setForm({ ...form, affiliateBase: e.target.value })}
                   placeholder="Overrides global base URL"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
@@ -454,7 +457,7 @@ const PricingManagePage = () => {
                   value={form.affiliateM}
                   onChange={(e) => setForm({ ...form, affiliateM: e.target.value })}
                   placeholder="Overrides global m"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
@@ -463,7 +466,7 @@ const PricingManagePage = () => {
                   Checkout URL Preview
                 </div>
                 {previewUrl ? (
-                  <p className="text-[11px] text-[#16c75a] break-all font-mono">{previewUrl}</p>
+                  <p className="text-[11px] text-[var(--accent)] break-all font-mono">{previewUrl}</p>
                 ) : (
                   <p className="text-[11px] text-slate-400">
                     Set a global or custom Affiliate Base URL to preview the generated link.
@@ -476,13 +479,13 @@ const PricingManagePage = () => {
           <button
             type="submit"
             disabled={savePlansMutation.isPending}
-            className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+            className="w-full rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
           >
             {savePlansMutation.isPending ? "Saving..." : editingId ? "Update Plan" : "Add Plan"}
           </button>
         </form>
 
-        <div className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
+        <div className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
           <div className="border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
             Active Pricing Plans ({plans.length})
           </div>
@@ -513,11 +516,11 @@ const PricingManagePage = () => {
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
                       {p.label || p.name}
                     </span>
-                    <span className="font-extrabold text-[#16c75a]">
+                    <span className="font-extrabold text-[var(--accent)]">
                       ${Number(p.price).toFixed(2)}
                     </span>
                     {p.badge && (
-                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-[#16c75a]">
+                      <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
                         {p.badge}
                       </span>
                     )}
@@ -542,13 +545,13 @@ const PricingManagePage = () => {
                   <button
                     type="button"
                     onClick={() => handleEdit(p)}
-                    className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+                    className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDelete(p.id)}
+                    onClick={() => setDeletePlanTarget(p)}
                     className="rounded-full border border-red-500/30 px-2.5 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
                   >
                     Delete
@@ -561,7 +564,7 @@ const PricingManagePage = () => {
       </div>
 
       {/* Auto-Subscription Webhook Endpoint Card */}
-      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-3 text-xs">
+      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -577,13 +580,13 @@ const PricingManagePage = () => {
             onClick={() => {
               navigator.clipboard?.writeText(webhookUrl);
             }}
-            className="rounded-full border border-[#16c75a]/50 px-3.5 py-1.5 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/10 cursor-pointer"
+            className="rounded-full border border-[var(--accent)]/50 px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/10 cursor-pointer"
           >
             Copy Webhook URL
           </button>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 font-mono text-[11px] text-slate-800 dark:text-[#16c75a] break-all">
+        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 font-mono text-[11px] text-slate-800 dark:text-[var(--accent)] break-all">
           POST {webhookUrl}
         </div>
 
@@ -601,6 +604,14 @@ const PricingManagePage = () => {
           <code className="text-slate-300">server/.env</code>).
         </p>
       </div>
+      <ConfirmDeleteModal
+        open={Boolean(deletePlanTarget)}
+        title="Delete Pricing Plan"
+        description={`Delete pricing plan "${deletePlanTarget?.label || deletePlanTarget?.name || ""}"?`}
+        isPending={savePlansMutation.isPending}
+        onCancel={() => setDeletePlanTarget(null)}
+        onConfirm={() => deletePlanTarget && handleDelete(deletePlanTarget.id)}
+      />
     </div>
   );
 };

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { useAxiosPublic } from "../../hooks/useAxiosPublic";
 import { useAxiosSecure } from "../../hooks/useAxiosSecure";
 import { useSiteSettings } from "../../hooks/useSiteSettings";
+import ConfirmDeleteModal from "../../components/ConfirmDeleteModal/ConfirmDeleteModal";
 import {
   formatLocalGroupHeader,
   isMatchFinished,
@@ -95,6 +96,8 @@ const MatchesPage = () => {
   const [dbStatus, setDbStatus] = useState("all");
   const [dbQuery, setDbQuery] = useState("");
   const [editingMatch, setEditingMatch] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [importingSlugs, setImportingSlugs] = useState([]);
   const [modalSources, setModalSources] = useState([{ label: "Server 1", url: "" }]);
   const [modalDuration, setModalDuration] = useState("");
 
@@ -194,6 +197,9 @@ const MatchesPage = () => {
 
   const importMutation = useMutation({
     mutationFn: (matches) => axiosSecure.post("/admin/matches/import", { matches }),
+    onMutate: (matches) => {
+      setImportingSlugs(matches.map((m) => m.slug).filter(Boolean));
+    },
     onSuccess: (res) => {
       const count = res.data?.importedCount || 0;
       const mirrored = res.data?.mirroredLogosCount || 0;
@@ -208,6 +214,9 @@ const MatchesPage = () => {
     },
     onError: (err) => {
       showToast("error", err?.response?.data?.error || "Failed to import matches.");
+    },
+    onSettled: () => {
+      setImportingSlugs([]);
     },
   });
 
@@ -249,6 +258,7 @@ const MatchesPage = () => {
     mutationFn: (id) => axiosSecure.delete(`/admin/matches/${id}`),
     onSuccess: () => {
       invalidateMatchQueries();
+      setDeleteTarget(null);
       showToast("success", "Match removed from database.");
     },
     onError: (err) => {
@@ -399,7 +409,7 @@ const MatchesPage = () => {
 
       {/* Summary Stats Strip */}
       <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-4 py-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-3">
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Total in Platform
           </div>
@@ -407,13 +417,13 @@ const MatchesPage = () => {
             {platformStats.total}
           </div>
         </div>
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-4 py-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-3">
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Published
           </div>
-          <div className="text-xl font-extrabold text-[#16c75a]">{platformStats.published}</div>
+          <div className="text-xl font-extrabold text-[var(--accent)]">{platformStats.published}</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-4 py-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-3">
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             With Stream Servers
           </div>
@@ -428,7 +438,7 @@ const MatchesPage = () => {
           className={`rounded-xl border px-4 py-2.5 text-xs ${
             feedback.type === "error"
               ? "border-red-500/30 bg-red-500/10 text-red-400"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+              : "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]"
           }`}
         >
           {feedback.text}
@@ -448,8 +458,8 @@ const MatchesPage = () => {
             onClick={() => setTab(item.id)}
             className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
               tab === item.id
-                ? "bg-[#16c75a] text-slate-950 font-bold"
-                : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] text-slate-600 dark:text-slate-300 hover:border-[#16c75a]/60"
+                ? "bg-[var(--accent)] text-slate-950 font-bold"
+                : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/60"
             }`}
           >
             {item.label}
@@ -462,7 +472,7 @@ const MatchesPage = () => {
         <div className="space-y-4">
           <form
             onSubmit={handleTriggerFetch}
-            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs items-end"
+            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs items-end"
           >
             <div>
               <label className="block text-slate-500 mb-1">Sport</label>
@@ -472,7 +482,7 @@ const MatchesPage = () => {
                   setFetchSport(e.target.value);
                   setFetchLeagueId("");
                 }}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               >
                 <option value="all">All Sports</option>
                 {sports.map((s) => (
@@ -489,7 +499,7 @@ const MatchesPage = () => {
                 disabled={fetchSport === "all"}
                 value={fetchLeagueId}
                 onChange={(e) => setFetchLeagueId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none disabled:opacity-50"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none disabled:opacity-50"
               >
                 <option value="">
                   {fetchSport === "all"
@@ -511,7 +521,7 @@ const MatchesPage = () => {
                 type="date"
                 value={fetchDate}
                 onChange={(e) => setFetchDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -519,7 +529,7 @@ const MatchesPage = () => {
               <button
                 type="submit"
                 disabled={isFetchingApi}
-                className="flex-1 rounded-full bg-[#16c75a] hover:bg-[#19d863] disabled:opacity-60 py-2.5 px-5 text-xs font-bold text-slate-950 cursor-pointer"
+                className="flex-1 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 py-2.5 px-5 text-xs font-bold text-slate-950 cursor-pointer"
               >
                 {isFetchingApi ? "Fetching..." : "Fetch from API"}
               </button>
@@ -528,7 +538,7 @@ const MatchesPage = () => {
                 disabled={isFetchingApi}
                 onClick={() => handleTriggerFetch(null, true)}
                 title="Bypass 5-min cache and fetch fresh from TheSportsDB"
-                className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-[#16c75a] hover:text-[#16c75a] disabled:opacity-50 cursor-pointer"
+                className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50 cursor-pointer"
               >
                 ↻
               </button>
@@ -536,12 +546,12 @@ const MatchesPage = () => {
           </form>
 
           {!fetchedState && !isFetchingApi ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-white dark:bg-[#11151e] p-10 text-center text-xs text-slate-400">
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-white dark:bg-[var(--bg-surface)] p-10 text-center text-xs text-slate-400">
               Choose All Sports or a specific sport (and optional league or date) above, then click{" "}
-              <strong className="text-[#16c75a]">Fetch from API</strong> to load available games.
+              <strong className="text-[var(--accent)]">Fetch from API</strong> to load available games.
             </div>
           ) : (
-            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
+            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
               {/* Bulk Action Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -554,7 +564,7 @@ const MatchesPage = () => {
                       Fallback Sample Data
                     </span>
                   ) : fetchedState?.source === "api" ? (
-                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-[#16c75a]">
+                    <span className="rounded-full bg-[var(--accent)]/15 px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
                       Live TheSportsDB API
                     </span>
                   ) : null}
@@ -570,15 +580,15 @@ const MatchesPage = () => {
                     value={fetchSearch}
                     onChange={(e) => setFetchSearch(e.target.value)}
                     placeholder="Filter fetched games..."
-                    className="w-44 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-[11px] text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                    className="w-44 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-[11px] text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setFetchNewOnly((v) => !v)}
                     className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                       fetchNewOnly
-                        ? "bg-[#16c75a]/20 border border-[#16c75a]/50 text-[#16c75a]"
-                        : "border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-[#16c75a]"
+                        ? "bg-[var(--accent)]/20 border border-[var(--accent)]/50 text-[var(--accent)]"
+                        : "border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]"
                     }`}
                   >
                     New Only
@@ -588,7 +598,7 @@ const MatchesPage = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedSlugs(selectableEvents.map((e) => e.slug))}
-                        className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+                        className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
                       >
                         Select All New
                       </button>
@@ -615,7 +625,7 @@ const MatchesPage = () => {
                     type="button"
                     disabled={selectedSlugs.length === 0 || importMutation.isPending}
                     onClick={handleBulkImport}
-                    className="rounded-full bg-[#16c75a] hover:bg-[#19d863] disabled:opacity-40 px-4 py-1.5 text-[11px] font-bold text-slate-950 cursor-pointer"
+                    className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 px-4 py-1.5 text-[11px] font-bold text-slate-950 cursor-pointer"
                   >
                     {importMutation.isPending
                       ? "Uploading logos to CDN & saving..."
@@ -639,7 +649,7 @@ const MatchesPage = () => {
                   {groupedFetchedEvents.map(([dateKey, items]) => (
                     <div key={dateKey}>
                       <div className="flex items-center gap-2 border-y border-slate-200 dark:border-white/[0.06] bg-slate-50/80 dark:bg-[#0d111a] px-5 py-2 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                        <span className="h-3.5 w-[3px] rounded-full bg-[#16c75a]" />
+                        <span className="h-3.5 w-[3px] rounded-full bg-[var(--accent)]" />
                         <span>{dateKey}</span>
                         <span className="text-slate-400 font-normal">({items.length})</span>
                       </div>
@@ -659,7 +669,7 @@ const MatchesPage = () => {
                                   disabled={ev.inDb}
                                   checked={checked}
                                   onChange={() => toggleSelect(ev.slug)}
-                                  className="mt-1 md:mt-0 h-4 w-4 accent-[#16c75a] cursor-pointer disabled:opacity-40 shrink-0"
+                                  className="mt-1 md:mt-0 h-4 w-4 accent-[var(--accent)] cursor-pointer disabled:opacity-40 shrink-0"
                                 />
                                 <div className="min-w-0 flex-1 space-y-1">
                                   <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
@@ -675,7 +685,7 @@ const MatchesPage = () => {
                                       {formatLocalGroupHeader(ev)} ({String(ev.strTime || "").slice(0, 5)} UTC)
                                     </span>
                                     {isMatchLive(ev, now, globalDurationHours) ? (
-                                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-[#16c75a]">
+                                      <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
                                         LIVE
                                       </span>
                                     ) : isMatchFinished(ev, now, globalDurationHours) ? (
@@ -696,17 +706,17 @@ const MatchesPage = () => {
 
                               <div className="flex items-center gap-2 shrink-0 justify-end">
                                 {ev.inDb ? (
-                                  <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-[#16c75a]">
+                                  <span className="rounded-full bg-[var(--accent)]/15 px-3 py-1 text-[11px] font-bold text-[var(--accent)]">
                                     In Platform
                                   </span>
                                 ) : (
                                   <button
                                     type="button"
-                                    disabled={importMutation.isPending}
+                                    disabled={importingSlugs.includes(ev.slug)}
                                     onClick={() => importMutation.mutate([ev])}
-                                    className="rounded-full border border-[#16c75a]/50 px-3.5 py-1 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a] hover:text-slate-950 disabled:opacity-50 transition-colors cursor-pointer"
+                                    className="rounded-full border border-[var(--accent)]/50 px-3.5 py-1 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-slate-950 disabled:opacity-50 transition-colors cursor-pointer"
                                   >
-                                    {importMutation.isPending ? "Saving..." : "+ Add"}
+                                    {importingSlugs.includes(ev.slug) ? "Saving..." : "+ Add"}
                                   </button>
                                 )}
                               </div>
@@ -726,11 +736,11 @@ const MatchesPage = () => {
       {/* TAB 2: PLATFORM MATCHES (IN DB) */}
       {tab === "platform" && (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <select
               value={dbSport}
               onChange={(e) => setDbSport(e.target.value)}
-              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             >
               <option value="all">All Sports</option>
               {sports.map((s) => (
@@ -743,7 +753,7 @@ const MatchesPage = () => {
             <select
               value={dbStatus}
               onChange={(e) => setDbStatus(e.target.value)}
-              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active / Upcoming Only</option>
@@ -756,11 +766,11 @@ const MatchesPage = () => {
               value={dbQuery}
               onChange={(e) => setDbQuery(e.target.value)}
               placeholder="Search team, league, or slug..."
-              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
             <div className="border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
               Stored Matches ({platformMatches.length})
             </div>
@@ -773,7 +783,7 @@ const MatchesPage = () => {
                 <button
                   type="button"
                   onClick={() => setTab("fetch")}
-                  className="rounded-full bg-[#16c75a] px-4 py-1.5 text-[11px] font-bold text-slate-950 cursor-pointer"
+                  className="rounded-full bg-[var(--accent)] px-4 py-1.5 text-[11px] font-bold text-slate-950 cursor-pointer"
                 >
                   Fetch Matches from API
                 </button>
@@ -801,7 +811,7 @@ const MatchesPage = () => {
                           </span>
                           {isMatchLive(m, now, globalDurationHours) ? (
                             serverCount > 0 || !m.isPublished ? (
-                              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-[#16c75a]">
+                              <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
                                 LIVE
                               </span>
                             ) : null
@@ -813,7 +823,7 @@ const MatchesPage = () => {
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                               m.isPublished
-                                ? "bg-emerald-500/15 text-[#16c75a]"
+                                ? "bg-[var(--accent)]/15 text-[var(--accent)]"
                                 : "bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-300"
                             }`}
                           >
@@ -851,7 +861,7 @@ const MatchesPage = () => {
                         <button
                           type="button"
                           onClick={() => openServersModal(m)}
-                          className="rounded-full bg-[#16c75a]/15 px-3 py-1 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 cursor-pointer"
+                          className="rounded-full bg-[var(--accent)]/15 px-3 py-1 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 cursor-pointer"
                         >
                           Servers
                         </button>
@@ -863,19 +873,19 @@ const MatchesPage = () => {
                               updates: { isPublished: !m.isPublished },
                             })
                           }
-                          className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+                          className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
                         >
                           {m.isPublished ? "Hide" : "Publish"}
                         </button>
                         <Link
                           to={`/match/${m.slug}`}
-                          className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a]"
+                          className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)]"
                         >
                           View
                         </Link>
                         <button
                           type="button"
-                          onClick={() => deleteMatchMutation.mutate(m._id)}
+                          onClick={() => setDeleteTarget(m)}
                           className="rounded-full border border-red-500/30 px-3 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
                         >
                           Delete
@@ -894,7 +904,7 @@ const MatchesPage = () => {
       {tab === "custom" && (
         <form
           onSubmit={handleCreateCustom}
-          className="max-w-2xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-6 space-y-5 text-xs"
+          className="max-w-2xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-6 space-y-5 text-xs"
         >
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
             Create Custom Match / PPV Event
@@ -907,7 +917,7 @@ const MatchesPage = () => {
                 required
                 value={customForm.sport}
                 onChange={(e) => setCustomForm((p) => ({ ...p, sport: e.target.value }))}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               >
                 {sports.map((s) => (
                   <option key={s.slug} value={s.slug}>
@@ -923,7 +933,7 @@ const MatchesPage = () => {
                 value={customForm.strLeague}
                 onChange={(e) => setCustomForm((p) => ({ ...p, strLeague: e.target.value }))}
                 placeholder="e.g. UFC PPV / Friendly"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -934,7 +944,7 @@ const MatchesPage = () => {
                 value={customForm.strHomeTeam}
                 onChange={(e) => setCustomForm((p) => ({ ...p, strHomeTeam: e.target.value }))}
                 placeholder="e.g. Fighter A or Real Madrid"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -944,7 +954,7 @@ const MatchesPage = () => {
                 value={customForm.strAwayTeam}
                 onChange={(e) => setCustomForm((p) => ({ ...p, strAwayTeam: e.target.value }))}
                 placeholder="e.g. Fighter B or Barcelona"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -956,7 +966,7 @@ const MatchesPage = () => {
                   setCustomForm((p) => ({ ...p, strHomeTeamBadge: e.target.value }))
                 }
                 placeholder="https://..."
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -968,7 +978,7 @@ const MatchesPage = () => {
                   setCustomForm((p) => ({ ...p, strAwayTeamBadge: e.target.value }))
                 }
                 placeholder="https://..."
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -978,7 +988,7 @@ const MatchesPage = () => {
                 value={customForm.strLeagueBadge}
                 onChange={(e) => setCustomForm((p) => ({ ...p, strLeagueBadge: e.target.value }))}
                 placeholder="https://..."
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -988,7 +998,7 @@ const MatchesPage = () => {
                 value={customForm.strVenue}
                 onChange={(e) => setCustomForm((p) => ({ ...p, strVenue: e.target.value }))}
                 placeholder="e.g. T-Mobile Arena"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -999,7 +1009,7 @@ const MatchesPage = () => {
                 type="date"
                 value={customForm.dateEvent}
                 onChange={(e) => setCustomForm((p) => ({ ...p, dateEvent: e.target.value }))}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -1009,7 +1019,7 @@ const MatchesPage = () => {
                 type="time"
                 value={customForm.strTime}
                 onChange={(e) => setCustomForm((p) => ({ ...p, strTime: e.target.value }))}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -1023,7 +1033,7 @@ const MatchesPage = () => {
                 value={customForm.durationHours}
                 onChange={(e) => setCustomForm((p) => ({ ...p, durationHours: e.target.value }))}
                 placeholder={`Default (${globalDurationHours}h)`}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
           </div>
@@ -1033,7 +1043,7 @@ const MatchesPage = () => {
               type="checkbox"
               checked={customForm.isPublished}
               onChange={(e) => setCustomForm((p) => ({ ...p, isPublished: e.target.checked }))}
-              className="accent-[#16c75a]"
+              className="accent-[var(--accent)]"
             />
             Publish immediately on public website
           </label>
@@ -1052,7 +1062,7 @@ const MatchesPage = () => {
                     { label: `Server ${prev.length + 1}`, url: "" },
                   ])
                 }
-                className="rounded-full bg-[#16c75a]/15 px-3 py-1 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 cursor-pointer"
+                className="rounded-full bg-[var(--accent)]/15 px-3 py-1 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 cursor-pointer"
               >
                 + Add Server
               </button>
@@ -1067,7 +1077,7 @@ const MatchesPage = () => {
                     )
                   }
                   placeholder={`Server ${idx + 1}`}
-                  className="sm:w-36 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="sm:w-36 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
                 <input
                   type="url"
@@ -1078,7 +1088,7 @@ const MatchesPage = () => {
                     )
                   }
                   placeholder="https://embed-player-url..."
-                  className="flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
                 {customSources.length > 1 && (
                   <button
@@ -1096,7 +1106,7 @@ const MatchesPage = () => {
           <button
             type="submit"
             disabled={createCustomMutation.isPending}
-            className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-6 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+            className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
           >
             {createCustomMutation.isPending ? "Creating..." : "Create Match"}
           </button>
@@ -1112,7 +1122,7 @@ const MatchesPage = () => {
           <form
             onSubmit={handleSaveModalSources}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-6 space-y-4 text-xs shadow-2xl"
+            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-6 space-y-4 text-xs shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -1143,7 +1153,7 @@ const MatchesPage = () => {
                   value={modalDuration}
                   onChange={(e) => setModalDuration(e.target.value)}
                   placeholder={`Global default (${globalDurationHours}h)`}
-                  className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
                 {modalDuration !== "" && (
                   <button
@@ -1177,7 +1187,7 @@ const MatchesPage = () => {
                         )
                       }
                       placeholder={`Server ${idx + 1}`}
-                      className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                      className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1198,7 +1208,7 @@ const MatchesPage = () => {
                       )
                     }
                     placeholder="https://embed-player-url..."
-                    className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                   />
                 </div>
               ))}
@@ -1213,7 +1223,7 @@ const MatchesPage = () => {
                     { label: `Server ${prev.length + 1}`, url: "" },
                   ])
                 }
-                className="rounded-full bg-[#16c75a]/15 px-3.5 py-1.5 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 cursor-pointer"
+                className="rounded-full bg-[var(--accent)]/15 px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 cursor-pointer"
               >
                 + Add Server
               </button>
@@ -1229,7 +1239,7 @@ const MatchesPage = () => {
                 <button
                   type="submit"
                   disabled={updateMatchMutation.isPending}
-                  className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-5 py-1.5 text-xs font-bold text-slate-950 cursor-pointer"
+                  className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-1.5 text-xs font-bold text-slate-950 cursor-pointer"
                 >
                   {updateMatchMutation.isPending ? "Saving..." : "Save Servers"}
                 </button>
@@ -1238,6 +1248,14 @@ const MatchesPage = () => {
           </form>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(deleteTarget)}
+        title="Delete Match"
+        description={`Delete "${deleteTarget?.strEvent || "this match"}" from the database?`}
+        isPending={deleteMatchMutation.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMatchMutation.mutate(deleteTarget._id)}
+      />
     </div>
   );
 };

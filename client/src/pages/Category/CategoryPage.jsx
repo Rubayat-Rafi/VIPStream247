@@ -167,11 +167,11 @@ const CategoryPage = () => {
 
   return (
     <Container>
-      <div className="py-3.5 sm:py-5">
-        <div className="flex flex-col lg:flex-row gap-4 sm:gap-6">
+      <div className="py-2 sm:py-3">
+        <div className="flex flex-col lg:flex-row gap-3 sm:gap-4">
           <LeaguesSidebar sport={sport} activeLeagueSlug={leagueSlug} />
 
-          <div className="flex-1 min-w-0 space-y-3.5 sm:space-y-5">
+          <div className="flex-1 min-w-0 space-y-3 sm:space-y-4">
             {/* Category Hero Banner */}
             <div className="relative h-24 sm:h-32 overflow-hidden rounded-lg sm:rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-[#11151e]">
               <img
@@ -181,7 +181,7 @@ const CategoryPage = () => {
                 className="absolute inset-0 h-full w-full object-cover opacity-55"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-[#0b0e14]/95 via-[#0b0e14]/70 to-transparent" />
-              <div className="relative z-10 flex h-full items-center gap-4 px-6 sm:px-8">
+              <div className="relative z-10 flex h-full items-center gap-3 sm:gap-4 px-4 sm:px-6">
                 {heroBadge ? (
                   <img
                     src={heroBadge}
@@ -214,8 +214,8 @@ const CategoryPage = () => {
                     onClick={() => setSelectedDate(tab.key)}
                     className={`whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       active
-                        ? "bg-[#16c75a] text-slate-950"
-                        : "border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#161b26] text-slate-600 dark:text-slate-300 hover:border-[#16c75a]/50"
+                        ? "bg-[var(--accent)] text-slate-950"
+                        : "border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#161b26] text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/50"
                     }`}
                   >
                     {tab.label}
@@ -225,9 +225,9 @@ const CategoryPage = () => {
             </div>
 
             {/* Upcoming Matches Card */}
-            <section className="rounded-lg sm:rounded-2xl border border-slate-200 dark:border-white/[0.07] bg-white dark:bg-[#11151e] overflow-hidden">
-              <div className="border-b border-slate-200 dark:border-white/[0.06] px-5 py-3.5">
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <section className="rounded-lg sm:rounded-2xl border border-slate-200 dark:border-white/[0.07] bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
+              <div className="border-b border-slate-200 dark:border-white/[0.06] px-5 py-3">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                   Upcoming Matches
                 </h2>
               </div>
@@ -249,7 +249,7 @@ const CategoryPage = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedDate("all")}
-                    className="mt-3 rounded-full bg-[#16c75a]/15 px-4 py-1.5 text-xs font-semibold text-[#16c75a] hover:bg-[#16c75a]/25 cursor-pointer"
+                    className="mt-3 rounded-full bg-[var(--accent)]/15 px-4 py-1.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/25 cursor-pointer"
                   >
                     Show all dates
                   </button>
@@ -259,8 +259,8 @@ const CategoryPage = () => {
                   {grouped.map(([groupLabel, items]) => (
                     <div key={groupLabel} className="pt-2">
                       <div className="flex items-center gap-2.5 px-5 py-2">
-                        <span className="h-4 w-[3px] rounded-full bg-[#16c75a]" />
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        <span className="h-4 w-[3px] rounded-full bg-[var(--accent)]" />
+                        <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
                           {groupLabel}
                         </span>
                       </div>
@@ -272,13 +272,13 @@ const CategoryPage = () => {
                             <Link
                               key={ev.idEvent}
                               to={`/match/${ev.slug}`}
-                              className={`flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-4 px-3.5 sm:px-5 py-3 transition-colors ${
+                              className={`flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3 px-3 sm:px-4 py-2.5 transition-colors ${
                                 live
-                                  ? "mx-2 sm:mx-3 my-1 rounded-lg sm:rounded-xl bg-emerald-500/15 dark:bg-[#10331e] hover:bg-emerald-500/20 dark:hover:bg-[#144026]"
+                                  ? "mx-2 sm:mx-3 my-1 rounded-lg sm:rounded-xl bg-[var(--accent)]/15 dark:bg-[#10331e] hover:bg-[var(--accent)]/20 dark:hover:bg-[#144026]"
                                   : "border-t border-slate-200 dark:border-white/[0.06] first:border-t-0 hover:bg-slate-50 dark:hover:bg-white/[0.03]"
                               }`}
                             >
-                              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 md:w-64 shrink-0 min-w-0">
+                              <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 md:w-60 shrink-0 min-w-0">
                                 {live && (
                                   <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm shrink-0">
                                     <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
@@ -300,15 +300,15 @@ const CategoryPage = () => {
                                 {ev.strAwayTeam && ev.strAwayTeam.trim() ? (
                                   <>
                                     <div className="flex flex-row-reverse md:flex-row items-center justify-end gap-2 min-w-0 flex-1">
-                                      <span className="truncate text-xs sm:text-sm font-semibold text-slate-900 dark:text-white md:text-right">
+                                      <span className="truncate text-[11px] sm:text-xs font-semibold text-slate-900 dark:text-white md:text-right">
                                         {ev.strHomeTeam}
                                       </span>
                                       <TeamBadge src={ev.strHomeTeamBadge} name={ev.strHomeTeam} />
                                     </div>
 
                                     <span
-                                      className={`px-1.5 sm:px-2 text-xs font-semibold shrink-0 ${
-                                        live ? "text-[#16c75a]" : "text-slate-400"
+                                      className={`px-1.5 sm:px-2 text-[11px] font-semibold shrink-0 ${
+                                        live ? "text-[var(--accent)]" : "text-slate-400"
                                       }`}
                                     >
                                       vs
@@ -316,7 +316,7 @@ const CategoryPage = () => {
 
                                     <div className="flex items-center gap-2 min-w-0 flex-1">
                                       <TeamBadge src={ev.strAwayTeamBadge} name={ev.strAwayTeam} />
-                                      <span className="truncate text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                                      <span className="truncate text-[11px] sm:text-xs font-semibold text-slate-900 dark:text-white">
                                         {ev.strAwayTeam}
                                       </span>
                                     </div>
@@ -327,7 +327,7 @@ const CategoryPage = () => {
                                       src={ev.strHomeTeamBadge || ev.strLeagueBadge}
                                       name={ev.strEvent}
                                     />
-                                    <span className="truncate text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                                    <span className="truncate text-[11px] sm:text-xs font-semibold text-slate-900 dark:text-white">
                                       {ev.strEvent}
                                     </span>
                                   </div>
@@ -336,7 +336,7 @@ const CategoryPage = () => {
 
                               <div className="flex items-center justify-end md:w-28 shrink-0">
                                 {live && (
-                                  <span className="inline-flex items-center justify-center rounded-full bg-[#16c75a] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-sm whitespace-nowrap">
+                                  <span className="inline-flex items-center justify-center rounded-full bg-[var(--accent)] px-3.5 py-1 text-[11px] font-bold text-slate-950 shadow-sm whitespace-nowrap">
                                     Watch live
                                   </span>
                                 )}

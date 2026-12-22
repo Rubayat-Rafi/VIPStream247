@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAxiosSecure } from "../../hooks/useAxiosSecure";
+import ConfirmDeleteModal from "../../components/ConfirmDeleteModal/ConfirmDeleteModal";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -19,6 +20,7 @@ const LeaguesPage = () => {
   const [leagueBadge, setLeagueBadge] = useState("");
   const [leagueTopRank, setLeagueTopRank] = useState("");
   const [leagueHidden, setLeagueHidden] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
 
   const showNotice = (type, text) => {
@@ -117,6 +119,7 @@ const LeaguesPage = () => {
     onSuccess: () => {
       invalidateLeagues();
       if (editingId) resetForm();
+      setDeleteTarget(null);
       showNotice("success", "League deleted.");
     },
     onError: (err) => showNotice("error", err?.response?.data?.error || "Failed to delete league."),
@@ -175,7 +178,7 @@ const LeaguesPage = () => {
           className={`rounded-xl border px-4 py-2.5 text-xs ${
             feedback.type === "error"
               ? "border-red-500/30 bg-red-500/10 text-red-400"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+              : "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]"
           }`}
         >
           {feedback.text}
@@ -185,7 +188,7 @@ const LeaguesPage = () => {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 h-fit"
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4 h-fit"
         >
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -208,7 +211,7 @@ const LeaguesPage = () => {
               <select
                 value={leagueSport}
                 onChange={(e) => setLeagueSport(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               >
                 {sports.map((s) => (
                   <option key={s.slug} value={s.slug}>
@@ -224,7 +227,7 @@ const LeaguesPage = () => {
                 value={leagueName}
                 onChange={(e) => setLeagueName(e.target.value)}
                 placeholder="e.g. UEFA Europa League"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
             <div>
@@ -233,7 +236,7 @@ const LeaguesPage = () => {
                 value={leagueCountry}
                 onChange={(e) => setLeagueCountry(e.target.value)}
                 placeholder="e.g. Europe"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
             <div>
@@ -250,7 +253,7 @@ const LeaguesPage = () => {
                   type="button"
                   disabled={uploadBadgeMutation.isPending}
                   onClick={() => fileInputRef.current?.click()}
-                  className="rounded-full bg-[#16c75a]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 disabled:opacity-60 cursor-pointer"
+                  className="rounded-full bg-[var(--accent)]/15 px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 disabled:opacity-60 cursor-pointer"
                 >
                   {uploadBadgeMutation.isPending ? "Uploading..." : "Upload to CDN"}
                 </button>
@@ -267,7 +270,7 @@ const LeaguesPage = () => {
                   value={leagueBadge}
                   onChange={(e) => setLeagueBadge(e.target.value)}
                   placeholder="https://..."
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -280,7 +283,7 @@ const LeaguesPage = () => {
                   max="10"
                   value={leagueTopRank}
                   onChange={(e) => setLeagueTopRank(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div className="flex items-end pb-2">
@@ -289,7 +292,7 @@ const LeaguesPage = () => {
                     type="checkbox"
                     checked={leagueHidden}
                     onChange={(e) => setLeagueHidden(e.target.checked)}
-                    className="accent-[#16c75a]"
+                    className="accent-[var(--accent)]"
                   />
                   Hidden
                 </label>
@@ -299,13 +302,13 @@ const LeaguesPage = () => {
           <button
             type="submit"
             disabled={isSaving}
-            className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+            className="w-full rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
           >
             {isSaving ? "Saving..." : editingId ? "Update League" : "Add League"}
           </button>
         </form>
 
-        <div className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
+        <div className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
             <span>
               {filterSport === "all" ? "All Leagues" : `Leagues in ${filterSport}`} (
@@ -316,12 +319,12 @@ const LeaguesPage = () => {
                 value={leagueSearch}
                 onChange={(e) => setLeagueSearch(e.target.value)}
                 placeholder="Search league or country..."
-                className="w-44 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-normal text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-44 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-normal text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
               <select
                 value={visibilityFilter}
                 onChange={(e) => setVisibilityFilter(e.target.value)}
-                className="rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-medium text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-medium text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               >
                 <option value="all">All Status</option>
                 <option value="visible">Visible</option>
@@ -330,7 +333,7 @@ const LeaguesPage = () => {
               <select
                 value={filterSport}
                 onChange={(e) => setFilterSport(e.target.value)}
-                className="rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-medium text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-medium text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               >
                 <option value="all">All Categories</option>
                 {sports.map((s) => (
@@ -411,17 +414,13 @@ const LeaguesPage = () => {
                   <button
                     type="button"
                     onClick={() => handleEdit(l)}
-                    className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+                    className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (window.confirm(`Delete league "${l.name}"?`)) {
-                        deleteMutation.mutate(l._id);
-                      }
-                    }}
+                    onClick={() => setDeleteTarget(l)}
                     className="rounded-full border border-red-500/30 px-2.5 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
                   >
                     Delete
@@ -433,6 +432,14 @@ const LeaguesPage = () => {
           </div>
         </div>
       </div>
+      <ConfirmDeleteModal
+        open={Boolean(deleteTarget)}
+        title="Delete League"
+        description={`Delete league "${deleteTarget?.name || ""}"?`}
+        isPending={deleteMutation.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget._id)}
+      />
     </div>
   );
 };

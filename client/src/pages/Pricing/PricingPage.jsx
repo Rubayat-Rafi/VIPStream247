@@ -8,7 +8,7 @@ import { usePageMeta } from "../../hooks/usePageMeta";
 import { buildAffiliateUrl, recordSelectedPlan } from "../../utils/checkoutUrl";
 
 const SHARED_FEATURES = [
-  { text: "Instant Account Activation", color: "bg-[#16c75a]" },
+  { text: "Instant Account Activation", color: "bg-[var(--accent)]" },
   { text: "Access to Over 321+ TV Channels", color: "bg-blue-500" },
   { text: "Pay-Per-View (PPV) Events", color: "bg-amber-500" },
   { text: "No Geo-restriction", color: "bg-red-500" },
@@ -98,7 +98,7 @@ const PricingPage = () => {
         </div>
 
         {/* Active Plan Status Banner */}
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-xs sm:text-sm font-medium text-slate-800 dark:text-emerald-200">
+        <div className="rounded-xl border border-[var(--accent)]/20 bg-[var(--accent)]/10 px-4 py-3 text-xs sm:text-sm font-medium text-slate-800 dark:text-[var(--accent)]">
           {user?.hasPass
             ? `Active plan: ${user.plan}${
                 user.planExpiresAt
@@ -115,7 +115,7 @@ const PricingPage = () => {
             ))}
           </div>
         ) : plans.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-8 text-center text-sm text-slate-400">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-8 text-center text-sm text-slate-400">
             No pricing plans configured yet.
           </div>
         ) : (
@@ -135,10 +135,10 @@ const PricingPage = () => {
                       setSelectedId(plan.id);
                       setCheckoutNotice({ type: "", text: "" });
                     }}
-                    className={`relative flex flex-col items-center text-center rounded-2xl border-2 p-6 transition-all cursor-pointer bg-white dark:bg-[#11151e] ${
+                    className={`relative flex flex-col items-center text-center rounded-2xl border-2 p-6 transition-all cursor-pointer bg-white dark:bg-[var(--bg-surface)] ${
                       isSelected
                         ? "border-red-500 shadow-lg shadow-red-500/10"
-                        : "border-[#16c75a]/70 hover:border-[#16c75a]"
+                        : "border-[var(--accent)]/70 hover:border-[var(--accent)]"
                     }`}
                   >
                     {plan.badge && (
@@ -146,7 +146,7 @@ const PricingPage = () => {
                         className={`absolute -top-3 rounded-full px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
                           badgeIsRed
                             ? "bg-red-500 text-white"
-                            : "bg-[#16c75a] text-slate-950"
+                            : "bg-[var(--accent)] text-slate-950"
                         }`}
                       >
                         {plan.badge}
@@ -173,7 +173,7 @@ const PricingPage = () => {
                     </div>
 
                     {plan.saveAmount && (
-                      <div className="mt-1 text-xs font-bold text-[#16c75a]">
+                      <div className="mt-1 text-xs font-bold text-[var(--accent)]">
                         save ${Number(plan.saveAmount).toFixed(2)}
                       </div>
                     )}
@@ -188,8 +188,8 @@ const PricingPage = () => {
                     </div>
 
                     <div className="mt-4 space-y-1 text-xs">
-                      <div className="flex items-center justify-center gap-1.5 font-medium text-[#16c75a]">
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#16c75a] text-[10px] text-white font-bold">
+                      <div className="flex items-center justify-center gap-1.5 font-medium text-[var(--accent)]">
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[var(--accent)] text-[10px] text-white font-bold">
                           ✓
                         </span>
                         <span>One-time payment</span>
@@ -233,7 +233,7 @@ const PricingPage = () => {
                   ))}
                 </ul>
 
-                <div className="md:col-span-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-3 shadow-sm">
+                <div className="md:col-span-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3 shadow-sm">
                   <div className="text-sm font-medium text-slate-700 dark:text-slate-200">
                     {selectedPlan.label || selectedPlan.name} ·{" "}
                     <strong className="text-slate-900 dark:text-white">
@@ -244,7 +244,7 @@ const PricingPage = () => {
                   <button
                     type="button"
                     onClick={handleCheckout}
-                    className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] py-2.5 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
+                    className="w-full rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] py-2.5 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
                   >
                     Pay with card
                   </button>
@@ -256,7 +256,7 @@ const PricingPage = () => {
                           ? "border-red-500/30 bg-red-500/10 text-red-400"
                           : checkoutNotice.type === "info"
                           ? "border-amber-500/30 bg-amber-500/10 text-amber-400"
-                          : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                          : "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]"
                       }`}
                     >
                       {checkoutNotice.text}
@@ -309,7 +309,7 @@ const PricingPage = () => {
             Please wait while we take you to your destination.
           </p>
           {isExtendingEarly && (
-            <p className="mt-1 text-xs text-emerald-400">
+            <p className="mt-1 text-xs text-[var(--accent)]">
               Extending early: your remaining days will be added to the new plan.
             </p>
           )}

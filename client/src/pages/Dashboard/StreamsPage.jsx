@@ -4,6 +4,7 @@ import { useAxiosPublic } from "../../hooks/useAxiosPublic";
 import { useAxiosSecure } from "../../hooks/useAxiosSecure";
 import { useSiteSettings } from "../../hooks/useSiteSettings";
 import { isMatchFinished } from "../../utils/matchTime";
+import ConfirmDeleteModal from "../../components/ConfirmDeleteModal/ConfirmDeleteModal";
 
 const EMPTY_SOURCES = [
   { label: "Server 1", url: "" },
@@ -106,7 +107,7 @@ function SearchableDropdown({
             return !v;
           });
         }}
-        className={`flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] text-left transition-colors hover:border-[#16c75a]/60 focus:border-[#16c75a] focus:outline-none cursor-pointer ${
+        className={`flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] text-left transition-colors hover:border-[var(--accent)]/60 focus:border-[var(--accent)] focus:outline-none cursor-pointer ${
           compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-2 text-xs"
         }`}
       >
@@ -155,7 +156,7 @@ function SearchableDropdown({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e121a] pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e121a] pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
           </div>
@@ -177,7 +178,7 @@ function SearchableDropdown({
                     }}
                     className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-[#16c75a]/15 text-[#16c75a] font-semibold"
+                        ? "bg-[var(--accent)]/15 text-[var(--accent)] font-semibold"
                         : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
                     }`}
                   >
@@ -252,7 +253,7 @@ function ServerUrlCombobox({ value = "", onChange, onSelectOption, options = [] 
           setOpen(true);
         }}
         placeholder="Server URL or search existing..."
-        className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+        className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
       />
 
       {open && options.length > 0 && (
@@ -323,6 +324,7 @@ const StreamsPage = () => {
   });
   const [channelsFilter, setChannelsFilter] = useState("");
   const [previewChannel, setPreviewChannel] = useState(null);
+  const [deleteChannelTarget, setDeleteChannelTarget] = useState(null);
 
   useEffect(() => {
     if (!previewChannel) return;
@@ -421,6 +423,7 @@ const StreamsPage = () => {
     mutationFn: (id) => axiosSecure.delete(`/admin/channels/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-channels"] });
+      setDeleteChannelTarget(null);
       showToast("success", "Channel deleted.");
     },
   });
@@ -591,7 +594,7 @@ const StreamsPage = () => {
           className={`rounded-xl border px-4 py-2.5 text-xs ${
             feedback.type === "error"
               ? "border-red-500/30 bg-red-500/10 text-red-400"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+              : "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]"
           }`}
         >
           {feedback.text}
@@ -610,8 +613,8 @@ const StreamsPage = () => {
             onClick={() => setTab(item.id)}
             className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
               tab === item.id
-                ? "bg-[#16c75a] text-slate-950 font-bold"
-                : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] text-slate-600 dark:text-slate-300 hover:border-[#16c75a]/60"
+                ? "bg-[var(--accent)] text-slate-950 font-bold"
+                : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/60"
             }`}
           >
             {item.label}
@@ -635,7 +638,7 @@ const StreamsPage = () => {
                 sources: validSources,
               });
             }}
-            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 h-fit"
+            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4 h-fit"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -659,7 +662,7 @@ const StreamsPage = () => {
                       { label: `Server ${prev.length + 1}`, url: "" },
                     ])
                   }
-                  className="rounded-full bg-[#16c75a]/15 px-3 py-1 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 cursor-pointer"
+                  className="rounded-full bg-[var(--accent)]/15 px-3 py-1 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 cursor-pointer"
                 >
                   + Add Server
                 </button>
@@ -694,7 +697,7 @@ const StreamsPage = () => {
                   value={streamSlug}
                   onChange={(e) => setStreamSlug(e.target.value)}
                   placeholder="e.g. green-bay-packers-vs-miami-dolphins"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
@@ -711,8 +714,8 @@ const StreamsPage = () => {
                     onClick={() => setDurationHours("")}
                     className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                       durationHours === ""
-                        ? "bg-[#16c75a] text-slate-950"
-                        : "border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-[#16c75a]"
+                        ? "bg-[var(--accent)] text-slate-950"
+                        : "border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]"
                     }`}
                   >
                     Default ({globalDurationHours}h)
@@ -724,8 +727,8 @@ const StreamsPage = () => {
                       onClick={() => setDurationHours(String(hrs))}
                       className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                         Number(durationHours) === hrs
-                          ? "bg-[#16c75a] text-slate-950"
-                          : "border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-[#16c75a]"
+                          ? "bg-[var(--accent)] text-slate-950"
+                          : "border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]"
                       }`}
                     >
                       {hrs}h
@@ -739,7 +742,7 @@ const StreamsPage = () => {
                     value={durationHours}
                     onChange={(e) => setDurationHours(e.target.value)}
                     placeholder={`${globalDurationHours}`}
-                    className="w-24 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1.5 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                    className="w-24 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                   />
                 </div>
               </div>
@@ -762,7 +765,7 @@ const StreamsPage = () => {
                         )
                       }
                       placeholder={`Title (Server ${idx + 1})`}
-                      className="w-full sm:w-36 shrink-0 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                      className="w-full sm:w-36 shrink-0 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                     />
 
                     <ServerUrlCombobox
@@ -821,7 +824,7 @@ const StreamsPage = () => {
             <button
               type="submit"
               disabled={upsertMutation.isPending}
-              className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+              className="w-full rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
             >
               {upsertMutation.isPending ? "Saving..." : "Save Match Sources"}
             </button>
@@ -834,7 +837,7 @@ const StreamsPage = () => {
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
           <form
             onSubmit={handleChannelFormSubmit}
-            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 text-xs h-fit"
+            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4 text-xs h-fit"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -866,7 +869,7 @@ const StreamsPage = () => {
                   value={channelForm.name}
                   onChange={(e) => setChannelForm((p) => ({ ...p, name: e.target.value }))}
                   placeholder="e.g. Sky Sports Main Event"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
@@ -875,7 +878,7 @@ const StreamsPage = () => {
                 <select
                   value={effectiveChannelCategory}
                   onChange={(e) => setChannelForm((p) => ({ ...p, category: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 >
                   <option value="all">All Categories</option>
                   {sports.map((s) => (
@@ -900,7 +903,7 @@ const StreamsPage = () => {
                         ],
                       }))
                     }
-                    className="rounded-full bg-[#16c75a]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 cursor-pointer"
+                    className="rounded-full bg-[var(--accent)]/15 px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 cursor-pointer"
                   >
                     + Add URL
                   </button>
@@ -923,7 +926,7 @@ const StreamsPage = () => {
                           }))
                         }
                         placeholder={`Server ${idx + 1}`}
-                        className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                        className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                       />
                       {channelForm.sources.length > 1 && (
                         <button
@@ -953,7 +956,7 @@ const StreamsPage = () => {
                         }))
                       }
                       placeholder="https://embed-player-url..."
-                      className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                      className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                     />
                   </div>
                 ))}
@@ -963,7 +966,7 @@ const StreamsPage = () => {
             <button
               type="submit"
               disabled={createChannelMutation.isPending || updateChannelMutation.isPending}
-              className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+              className="w-full rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
             >
               {channelForm.id
                 ? updateChannelMutation.isPending
@@ -975,7 +978,7 @@ const StreamsPage = () => {
             </button>
           </form>
 
-          <div className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden h-fit">
+          <div className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden h-fit">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-xs">
               <span className="text-sm font-bold text-slate-900 dark:text-white">
                 Saved Channels ({filteredChannelsList.length})
@@ -984,7 +987,7 @@ const StreamsPage = () => {
                 value={channelsFilter}
                 onChange={(e) => setChannelsFilter(e.target.value)}
                 placeholder="Search channels..."
-                className="w-56 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-[11px] text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-56 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-[11px] text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -1026,7 +1029,7 @@ const StreamsPage = () => {
                           <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                             {catLabel}
                           </span>
-                          <span className="rounded-full bg-[#16c75a]/15 px-2 py-0.5 text-[10px] font-bold text-[#16c75a]">
+                          <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
                             {chSources.length} URL{chSources.length === 1 ? "" : "s"}
                           </span>
                         </div>
@@ -1068,7 +1071,7 @@ const StreamsPage = () => {
                             handleApplyChannelToEmpty(ch);
                             setTab("streams");
                           }}
-                          className="rounded-full bg-[#16c75a]/15 px-3 py-1 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 cursor-pointer"
+                          className="rounded-full bg-[var(--accent)]/15 px-3 py-1 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 cursor-pointer"
                         >
                           Use
                         </button>
@@ -1083,17 +1086,13 @@ const StreamsPage = () => {
                                 chSources.length > 0 ? chSources : EMPTY_CHANNEL_SOURCES,
                             })
                           }
-                          className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+                          className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            if (window.confirm(`Delete channel "${ch.name}"?`)) {
-                              deleteChannelMutation.mutate(ch._id);
-                            }
-                          }}
+                          onClick={() => setDeleteChannelTarget(ch)}
                           className="rounded-full border border-red-500/30 px-2.5 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
                         >
                           Delete
@@ -1115,7 +1114,7 @@ const StreamsPage = () => {
           onClick={() => setPreviewChannel(null)}
         >
           <div
-            className="w-full max-w-4xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] shadow-2xl overflow-hidden"
+            className="w-full max-w-4xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 px-5 py-3.5">
@@ -1150,7 +1149,7 @@ const StreamsPage = () => {
                     }
                     className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                       previewChannel.sourceIdx === idx
-                        ? "bg-[#16c75a] text-slate-950"
+                        ? "bg-[var(--accent)] text-slate-950"
                         : "bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-white/20"
                     }`}
                   >
@@ -1190,6 +1189,16 @@ const StreamsPage = () => {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(deleteChannelTarget)}
+        title="Delete Channel"
+        description={`Delete channel "${deleteChannelTarget?.name || ""}"?`}
+        isPending={deleteChannelMutation.isPending}
+        onCancel={() => setDeleteChannelTarget(null)}
+        onConfirm={() =>
+          deleteChannelTarget && deleteChannelMutation.mutate(deleteChannelTarget._id)
+        }
+      />
     </div>
   );
 };

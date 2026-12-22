@@ -20,10 +20,10 @@ const NAV_ITEMS = [
 
 const TYPE_META = {
   visit: { label: "Visit", cls: "bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300" },
-  watching: { label: "Watching", cls: "bg-emerald-500/15 text-[#16c75a]" },
+  watching: { label: "Watching", cls: "bg-[var(--accent)]/15 text-[var(--accent)]" },
   register: { label: "Signup", cls: "bg-blue-500/15 text-blue-400" },
   plan_click: { label: "Plan Click", cls: "bg-amber-500/15 text-amber-400" },
-  subscribed: { label: "Subscribed", cls: "bg-emerald-500/20 text-[#16c75a]" },
+  subscribed: { label: "Subscribed", cls: "bg-[var(--accent)]/20 text-[var(--accent)]" },
   missing_server: {
     label: "Warning",
     cls: "bg-amber-500/25 text-amber-600 dark:text-amber-300 border border-amber-500/40",
@@ -56,12 +56,12 @@ function DashboardBrandLogo({ logoUrl, brand, showBrandText, brandInitial }) {
         {showBrandText ? (
           <div className="min-w-0">
             <div className="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">
-              {brand} <span className="text-[#16c75a]">Admin</span>
+              {brand} <span className="text-[var(--accent)]">Admin</span>
             </div>
             <div className="text-[11px] text-slate-400">Control Panel</div>
           </div>
         ) : (
-          <span className="rounded-full bg-[#16c75a]/15 px-2 py-0.5 text-[10px] font-bold text-[#16c75a] shrink-0">
+          <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)] shrink-0">
             Admin
           </span>
         )}
@@ -71,12 +71,12 @@ function DashboardBrandLogo({ logoUrl, brand, showBrandText, brandInitial }) {
 
   return (
     <div className="flex items-center gap-2.5 min-w-0">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#16c75a] text-slate-950 font-black text-base">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-slate-950 font-black text-base">
         {brandInitial}
       </span>
       <div className="min-w-0">
         <div className="text-base font-bold text-slate-900 dark:text-white leading-tight truncate">
-          {brand} <span className="text-[#16c75a]">Admin</span>
+          {brand} <span className="text-[var(--accent)]">Admin</span>
         </div>
         <div className="text-[11px] text-slate-400">Control Panel</div>
       </div>
@@ -146,7 +146,7 @@ const DashboardLayout = () => {
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)]">
-        <div className="h-10 w-10 rounded-full border-2 border-[#16c75a] border-t-transparent animate-spin" />
+        <div className="h-10 w-10 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -166,7 +166,7 @@ const DashboardLayout = () => {
           className={({ isActive }) =>
             `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
               isActive
-                ? "bg-[#16c75a] text-slate-950 font-bold"
+                ? "bg-[var(--accent)] text-slate-950 font-bold"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
             }`
           }
@@ -184,7 +184,7 @@ const DashboardLayout = () => {
         type="button"
         onClick={() => setNotifOpen((v) => !v)}
         aria-label="Notifications"
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#161b26] text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#161b26] text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
       >
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path
@@ -201,7 +201,7 @@ const DashboardLayout = () => {
       </button>
 
       {notifOpen && (
-        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] shadow-2xl z-50 overflow-hidden">
+        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] shadow-2xl z-50 overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 px-4 py-3 text-xs">
             <span className="font-bold text-slate-900 dark:text-white">
               Notifications ({unreadCount} unread)
@@ -211,7 +211,7 @@ const DashboardLayout = () => {
                 <button
                   type="button"
                   onClick={() => markReadMutation.mutate()}
-                  className="font-semibold text-[#16c75a] hover:underline cursor-pointer"
+                  className="font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                 >
                   Mark read
                 </button>
@@ -241,7 +241,7 @@ const DashboardLayout = () => {
                   isWarn
                     ? "bg-amber-500/10 hover:bg-amber-500/15"
                     : !n.read
-                    ? "bg-emerald-500/[0.06]"
+                    ? "bg-[var(--accent)]/[0.06]"
                     : ""
                 }`;
                 const content = (
@@ -313,7 +313,7 @@ const DashboardLayout = () => {
         <div className="space-y-2 border-t border-slate-200 dark:border-white/[0.07] pt-4">
           <Link
             to="/cate/soccer"
-            className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-white/10 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a]"
+            className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-white/10 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)]"
           >
             <span>← Back to Live Site</span>
           </Link>
@@ -391,9 +391,9 @@ const DashboardLayout = () => {
         <header className="hidden lg:flex sticky top-0 z-30 h-14 items-center justify-between border-b border-slate-200 dark:border-white/[0.07] bg-white/95 dark:bg-[#0e121a]/95 px-8 backdrop-blur-md">
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-[#16c75a]"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-3.5 py-1 text-xs font-semibold text-[var(--accent)]"
           >
-            <span className="h-2 w-2 rounded-full bg-[#16c75a] animate-pulse" />
+            <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
             <span>
               {onlineCount} Online · {watchingCount} Watching Live
             </span>
@@ -417,7 +417,7 @@ const DashboardLayout = () => {
             ☰ Menu
           </button>
           <span className="text-sm font-bold">
-            {brand} <span className="text-[#16c75a]">Admin</span>
+            {brand} <span className="text-[var(--accent)]">Admin</span>
           </span>
           <div className="flex items-center gap-2">
             {renderNotificationBell(mobileNotifRef)}

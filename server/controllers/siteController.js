@@ -46,10 +46,11 @@ async function siteSettings(_req, res) {
   const pricingPlans =
     pricingDocs.length > 0 ? pricingDocs : settings?.pricingPlans || [];
   const payload = {
-    brand: settings?.brand || "VIPStream247",
-    tagline: settings?.tagline || "VIPStream247 Live Sports",
+    brand: settings?.brand || "ViaPlayCast",
+    tagline: settings?.tagline || "ViaPlayCast Live Sports",
     logoUrl: settings?.logoUrl || "",
     lightLogoUrl: settings?.lightLogoUrl || "",
+    faviconUrl: settings?.faviconUrl || "",
     showBrandText: Boolean(settings?.showBrandText),
     defaultTheme: settings?.defaultTheme || "dark",
     pricingPlans,
@@ -65,6 +66,14 @@ async function siteSettings(_req, res) {
     trialConfig: {
       enabled: settings?.trialConfig?.enabled !== undefined ? Boolean(settings.trialConfig.enabled) : true,
       durationSeconds: Number(settings?.trialConfig?.durationSeconds) || 60,
+    },
+    themeColors: {
+      accentColor: settings?.themeColors?.accentColor || "#16c75a",
+      accentHoverColor: settings?.themeColors?.accentHoverColor || "#19d863",
+      darkBgPrimary: settings?.themeColors?.darkBgPrimary || "#0b0f17",
+      darkBgSurface: settings?.themeColors?.darkBgSurface || "#11151e",
+      lightBgPrimary: settings?.themeColors?.lightBgPrimary || "#f8fafc",
+      lightBgSurface: settings?.themeColors?.lightBgSurface || "#ffffff",
     },
     matchDurationHours: Number(settings?.matchDurationHours) || 3,
   };

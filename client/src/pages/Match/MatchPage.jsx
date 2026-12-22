@@ -195,13 +195,13 @@ const MatchPage = () => {
 
           <div className="flex-1 min-w-0 space-y-5">
             {loading ? (
-              <div className="h-96 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] animate-pulse" />
+              <div className="h-96 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] animate-pulse" />
             ) : !event ? (
-              <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-10 text-center space-y-3">
+              <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-10 text-center space-y-3">
                 <h1 className="text-xl font-bold text-slate-900 dark:text-white">Match not found</h1>
                 <Link
                   to="/cate/soccer"
-                  className="inline-block rounded-full bg-[#16c75a] px-5 py-2 text-xs font-bold text-slate-950"
+                  className="inline-block rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-bold text-slate-950"
                 >
                   Back to Football Schedule
                 </Link>
@@ -238,7 +238,7 @@ const MatchPage = () => {
                             Ended
                           </span>
                         ) : liveNow ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#16c75a] px-2 py-0.5 text-[10px] font-extrabold uppercase text-slate-950">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-extrabold uppercase text-slate-950">
                             <span className="h-1.5 w-1.5 rounded-full bg-slate-950" />
                             LIVE
                           </span>
@@ -277,12 +277,12 @@ const MatchPage = () => {
                         <div className="absolute right-3 top-3 z-20 flex items-center gap-2 rounded-full bg-black/80 backdrop-blur-md border border-white/15 pl-3.5 pr-1.5 py-1 text-xs text-white shadow-lg">
                           <span className="font-semibold">
                             Free preview:{" "}
-                            <span className="text-[#16c75a] tabular-nums">{trialRemaining}s</span>{" "}
+                            <span className="text-[var(--accent)] tabular-nums">{trialRemaining}s</span>{" "}
                             left
                           </span>
                           <Link
                             to="/price"
-                            className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-3 py-1 text-[11px] font-bold text-slate-950"
+                            className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-3 py-1 text-[11px] font-bold text-slate-950"
                           >
                             Upgrade Now
                           </Link>
@@ -302,7 +302,7 @@ const MatchPage = () => {
                             />
                           )}
                         </div>
-                        <div className="relative flex items-center justify-center overflow-hidden bg-emerald-950/30">
+                        <div className="relative flex items-center justify-center overflow-hidden bg-[var(--accent)]/30">
                           {(hasAwayTeam ? event.strAwayTeamBadge : event.strLeagueBadge) && (
                             <img
                               src={hasAwayTeam ? event.strAwayTeamBadge : event.strLeagueBadge}
@@ -349,7 +349,7 @@ const MatchPage = () => {
                           </p>
                           <Link
                             to={`/cate/${event.sport || "soccer"}`}
-                            className="mt-1 rounded-full bg-[#16c75a] hover:bg-[#19d863] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition-colors"
+                            className="mt-1 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                           >
                             Browse Upcoming Matches
                           </Link>
@@ -359,7 +359,7 @@ const MatchPage = () => {
                           {!hasActivePass && (
                             <Link
                               to="/price"
-                              className="absolute right-4 top-4 z-20 rounded-full bg-[#16c75a] hover:bg-[#19d863] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition-colors"
+                              className="absolute right-4 top-4 z-20 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                             >
                               Upgrade Now
                             </Link>
@@ -422,7 +422,7 @@ const MatchPage = () => {
                           </p>
                           <Link
                             to="/price"
-                            className="mt-2 rounded-full bg-[#16c75a] hover:bg-[#19d863] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition-colors"
+                            className="mt-2 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                           >
                             Renew Plan
                           </Link>
@@ -440,7 +440,7 @@ const MatchPage = () => {
                           <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
                             <Link
                               to="/price"
-                              className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition-colors"
+                              className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                             >
                               Upgrade Now
                             </Link>
@@ -463,14 +463,14 @@ const MatchPage = () => {
                           </p>
                           <Link
                             to="/price"
-                            className="mt-2 rounded-full bg-[#16c75a] hover:bg-[#19d863] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition-colors"
+                            className="mt-2 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                           >
                             Upgrade Now
                           </Link>
                           {!user && (
                             <Link
                               to={`/auth/login?next=${encodeURIComponent(`/match/${slug}`)}`}
-                              className="text-xs text-slate-300 hover:text-[#16c75a] underline-offset-2 hover:underline"
+                              className="text-xs text-slate-300 hover:text-[var(--accent)] underline-offset-2 hover:underline"
                             >
                               Already have a plan? Sign in
                             </Link>
@@ -497,7 +497,7 @@ const MatchPage = () => {
 
                 {/* Server Switcher (Shown when stream is active and sources exist) */}
                 {canPlayStream && (
-                  <div className="rounded-lg sm:rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#11151e] p-3 sm:p-4 flex flex-wrap items-center gap-2 sm:gap-2.5">
+                  <div className="rounded-lg sm:rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[var(--bg-surface)] p-3 sm:p-4 flex flex-wrap items-center gap-2 sm:gap-2.5">
                     <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
                       Stream Servers:
                     </span>
@@ -508,8 +508,8 @@ const MatchPage = () => {
                         onClick={() => handleSelectServer(idx)}
                         className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                           safeServerIdx === idx
-                            ? "bg-[#16c75a] text-slate-950"
-                            : "border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[#16c75a]/50"
+                            ? "bg-[var(--accent)] text-slate-950"
+                            : "border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[var(--accent)]/50"
                         }`}
                       >
                         {srv.label}

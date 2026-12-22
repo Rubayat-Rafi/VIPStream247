@@ -45,7 +45,9 @@ router.patch("/users/:id", adminController.updateUserAccess);
 router.delete("/users/:id", adminController.deleteUser);
 router.post("/users/grant-subscription", adminController.grantSubscriptionByEmail);
 
+router.get("/site-settings", adminController.getAdminSiteSettings);
 router.put("/site-settings", adminController.updateSiteSettings);
+router.post("/test-smtp", adminController.testSmtpSettings);
 router.post("/upload-image", adminController.uploadImageToCdn);
 
 router.get("/live-overview", adminController.getLiveOverview);

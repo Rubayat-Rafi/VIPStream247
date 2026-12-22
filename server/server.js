@@ -5,6 +5,7 @@ const zlib = require("zlib");
 const express = require("express");
 const { connectMongo } = require("./db/mongo");
 const { startSubscriptionCron } = require("./services/subscriptionCron");
+const { getAllowedOrigins } = require("./utils/origins");
 const siteRoutes = require("./routes/siteRoutes");
 const authRoutes = require("./routes/authRoutes");
 const sportsRoutes = require("./routes/sportsRoutes");
@@ -18,23 +19,6 @@ const PORT = process.env.PORT || 8000;
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
-const allowedOrigins = Array.from(
-  new Set(
-    [
-      // "http://localhost:5173",
-      "https://v2.streamhub247.com",
-
-      "http://viaplaycast.com",
-      "https://viaplaycast.com",
-      "http://www.viaplaycast.com",
-      "https://www.viaplaycast.com",
-      ...String(process.env.CLIENT_URL || "").split(","),
-    ]
-      .map((o) => o.trim().replace(/\/+$/, ""))
-      .filter(Boolean)
-  )
-);
-
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -42,6 +26,7 @@ app.use((req, res, next) => {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
 
   const origin = req.headers.origin;
+  const allowedOrigins = getAllowedOrigins();
   if (allowedOrigins.includes("*")) {
     res.setHeader("Access-Control-Allow-Origin", "*");
   } else if (origin && allowedOrigins.includes(origin)) {

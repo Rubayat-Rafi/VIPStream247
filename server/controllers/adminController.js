@@ -3,6 +3,7 @@ const { getDb, hashPassword } = require("../db/mongo");
 const { fetchApiMatches } = require("../services/sportsdb");
 const { getLivePresence, recordNotification } = require("../services/presenceService");
 const { sendSubscriptionEmail } = require("../utils/sendSubscriptionEmail");
+const { normalizeOriginList, setDynamicOrigins } = require("../utils/origins");
 const cache = require("../utils/cache");
 const {
   MAX_UPLOAD_BYTES,
@@ -361,22 +362,15 @@ async function importMatches(req, res) {
     const strTime = rawTime.length === 5 ? `${rawTime}:00` : rawTime;
     const strTimestamp = item.strTimestamp || `${dateEvent}T${strTime}Z`;
 
-    const [leagueLogoRes, homeLogoRes, awayLogoRes, existingStream] = await Promise.all([
+    const [leagueLogoRes, homeLogoRes, awayLogoRes] = await Promise.all([
       mirrorImageUrlToCdn(item.strLeagueBadge, db),
       mirrorImageUrlToCdn(item.strHomeTeamBadge, db),
       mirrorImageUrlToCdn(item.strAwayTeamBadge, db),
-      streamsCol.findOne({ matchSlug: slug }),
     ]);
 
     if (leagueLogoRes.mirrored) mirroredLogosCount += 1;
     if (homeLogoRes.mirrored) mirroredLogosCount += 1;
     if (awayLogoRes.mirrored) mirroredLogosCount += 1;
-
-    const prefillSources = Array.isArray(existingStream?.sources)
-      ? existingStream.sources.filter((s) => s?.url)
-      : existingStream?.embedUrl
-      ? [{ label: "Server 1", url: existingStream.embedUrl }]
-      : [];
 
     await matchesCol.updateOne(
       { slug },
@@ -404,8 +398,8 @@ async function importMatches(req, res) {
           updatedAt: now,
         },
         $setOnInsert: {
-          sources: prefillSources,
-          embedUrl: prefillSources[0]?.url || "",
+          sources: [],
+          embedUrl: "",
           createdAt: now,
         },
       },
@@ -585,7 +579,7 @@ async function cleanupUnusedMatchCdnImages(deletedMatch, db) {
       ),
       db.collection("leagues").findOne({ badge: url }, { projection: { _id: 1 } }),
       db.collection("site_settings").findOne(
-        { _id: "default", $or: [{ logoUrl: url }, { lightLogoUrl: url }] },
+        { _id: "default", $or: [{ logoUrl: url }, { lightLogoUrl: url }, { faviconUrl: url }] },
         { projection: { _id: 1 } }
       ),
     ]);
@@ -1068,16 +1062,80 @@ async function grantSubscriptionByEmail(req, res) {
 }
 
 // Site Settings & Pricing
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+function cleanHex(val, fallback) {
+  const s = String(val || "").trim();
+  return HEX_COLOR_RE.test(s) ? s : fallback;
+}
+
+async function getAdminSiteSettings(_req, res) {
+  const settings = await getDb().collection("site_settings").findOne({ _id: "default" });
+  return res.json({
+    settings: {
+      ...(settings || {}),
+      allowedOrigins: Array.isArray(settings?.allowedOrigins) ? settings.allowedOrigins : [],
+      themeColors: {
+        accentColor: settings?.themeColors?.accentColor || "#16c75a",
+        accentHoverColor: settings?.themeColors?.accentHoverColor || "#19d863",
+        darkBgPrimary: settings?.themeColors?.darkBgPrimary || "#0b0f17",
+        darkBgSurface: settings?.themeColors?.darkBgSurface || "#11151e",
+        lightBgPrimary: settings?.themeColors?.lightBgPrimary || "#f8fafc",
+        lightBgSurface: settings?.themeColors?.lightBgSurface || "#ffffff",
+      },
+      smtpConfig: {
+        brevoApiKey:
+          settings?.smtpConfig?.brevoApiKey ?? String(process.env.BREVO_API_KEY || ""),
+        siteUrl:
+          settings?.smtpConfig?.siteUrl ??
+          String(process.env.SITE_URL || "https://viaplaycast.com"),
+        logoUrl: settings?.smtpConfig?.logoUrl ?? String(process.env.LOGO_URL || ""),
+        senderName:
+          settings?.smtpConfig?.senderName ??
+          String(process.env.SMTP_SENDER_NAME || settings?.brand || "ViaPlayCast"),
+        senderEmail:
+          settings?.smtpConfig?.senderEmail ??
+          String(process.env.SMTP_SENDER_EMAIL || "support@streamhubmedia.com"),
+        expiryReminderDays:
+          settings?.smtpConfig?.expiryReminderDays ??
+          String(process.env.SUB_EXPIRY_REMINDER_DAYS || "5,2,1"),
+      },
+    },
+  });
+}
+
+async function testSmtpSettings(req, res) {
+  const targetEmail = String(req.body?.email || req.user?.email || "").trim().toLowerCase();
+  if (!EMAIL_RE.test(targetEmail)) {
+    return res.status(400).json({ error: "A valid recipient email is required" });
+  }
+  try {
+    await sendSubscriptionEmail(
+      { email: targetEmail, name: req.user?.name || "Admin Test" },
+      { name: "SMTP Test Plan", duration: 30, offerPrice: 0 },
+      new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+    );
+    return res.json({ ok: true, message: `Test email sent to ${targetEmail}` });
+  } catch (err) {
+    return res.status(500).json({
+      error: err?.response?.body?.message || err?.message || "Failed to send test email",
+    });
+  }
+}
+
 async function updateSiteSettings(req, res) {
   const {
     brand,
     tagline,
     logoUrl,
     lightLogoUrl,
+    faviconUrl,
     showBrandText,
     pricingPlans,
     affiliateConfig,
     trialConfig,
+    themeColors,
+    allowedOrigins,
+    smtpConfig,
     matchDurationHours,
   } = req.body || {};
   const updates = { updatedAt: new Date() };
@@ -1097,6 +1155,13 @@ async function updateSiteSettings(req, res) {
     }
     updates.lightLogoUrl = cleanLightLogo;
   }
+  if (faviconUrl !== undefined) {
+    const cleanFavicon = String(faviconUrl).trim();
+    if (cleanFavicon && !isValidHttpUrl(cleanFavicon)) {
+      return res.status(400).json({ error: "Favicon URL must be a valid http(s) URL" });
+    }
+    updates.faviconUrl = cleanFavicon;
+  }
   if (showBrandText !== undefined) updates.showBrandText = Boolean(showBrandText);
   if (Array.isArray(pricingPlans)) updates.pricingPlans = pricingPlans;
   if (affiliateConfig && typeof affiliateConfig === "object") {
@@ -1112,6 +1177,31 @@ async function updateSiteSettings(req, res) {
     updates.trialConfig = {
       enabled: Boolean(trialConfig.enabled),
       durationSeconds: Number.isFinite(sec) ? Math.max(5, Math.min(600, Math.round(sec))) : 60,
+    };
+  }
+  if (themeColors && typeof themeColors === "object") {
+    updates.themeColors = {
+      accentColor: cleanHex(themeColors.accentColor, "#16c75a"),
+      accentHoverColor: cleanHex(themeColors.accentHoverColor, "#19d863"),
+      darkBgPrimary: cleanHex(themeColors.darkBgPrimary, "#0b0f17"),
+      darkBgSurface: cleanHex(themeColors.darkBgSurface, "#11151e"),
+      lightBgPrimary: cleanHex(themeColors.lightBgPrimary, "#f8fafc"),
+      lightBgSurface: cleanHex(themeColors.lightBgSurface, "#ffffff"),
+    };
+  }
+  if (allowedOrigins !== undefined) {
+    const cleanOrigins = normalizeOriginList(allowedOrigins);
+    updates.allowedOrigins = cleanOrigins;
+    setDynamicOrigins(cleanOrigins);
+  }
+  if (smtpConfig && typeof smtpConfig === "object") {
+    updates.smtpConfig = {
+      brevoApiKey: String(smtpConfig.brevoApiKey || "").trim(),
+      siteUrl: String(smtpConfig.siteUrl || "").trim(),
+      logoUrl: String(smtpConfig.logoUrl || "").trim(),
+      senderName: String(smtpConfig.senderName || "").trim(),
+      senderEmail: String(smtpConfig.senderEmail || "").trim(),
+      expiryReminderDays: String(smtpConfig.expiryReminderDays || "5,2,1").trim(),
     };
   }
   if (matchDurationHours !== undefined) {
@@ -1456,6 +1546,8 @@ module.exports = {
   updateUserAccess,
   deleteUser,
   grantSubscriptionByEmail,
+  getAdminSiteSettings,
+  testSmtpSettings,
   updateSiteSettings,
   uploadImageToCdn,
   getLiveOverview,

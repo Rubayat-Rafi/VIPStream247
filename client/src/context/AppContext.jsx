@@ -13,11 +13,37 @@ export function AppProvider({ children }) {
     Boolean(localStorage.getItem("centgo_token"))
   );
   const [searchOpen, setSearchOpen] = useState(false);
-  const { brand, tagline } = useSiteSettings();
+  const { brand, tagline, faviconUrl, themeColors } = useSiteSettings();
 
   useEffect(() => {
     document.title = tagline ? `${brand} — ${tagline}` : brand;
   }, [brand, tagline]);
+
+  useEffect(() => {
+    const href = faviconUrl || "/favicon.svg";
+    let link = document.querySelector('link[rel~="icon"]');
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+    if (link.getAttribute("href") !== href) {
+      link.setAttribute("href", href);
+    }
+  }, [faviconUrl]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--accent", themeColors?.accentColor || "#16c75a");
+    root.style.setProperty("--accent-hover", themeColors?.accentHoverColor || "#19d863");
+    if (theme === "dark") {
+      root.style.setProperty("--bg-primary", themeColors?.darkBgPrimary || "#0b0f17");
+      root.style.setProperty("--bg-surface", themeColors?.darkBgSurface || "#11151e");
+    } else {
+      root.style.setProperty("--bg-primary", themeColors?.lightBgPrimary || "#f8fafc");
+      root.style.setProperty("--bg-surface", themeColors?.lightBgSurface || "#ffffff");
+    }
+  }, [theme, themeColors]);
 
   useEffect(() => {
     const root = document.documentElement;

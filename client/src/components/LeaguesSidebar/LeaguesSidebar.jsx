@@ -88,7 +88,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
           </div>
         ))}
       </div>
-      <div className="border-t border-slate-200 dark:border-white/[0.06] pt-3 space-y-2.5">
+      <div className="border-t border-slate-200 dark:border-white/6 pt-3 space-y-2.5">
         {[1, 2, 3, 4].map((n) => (
           <div key={n} className="flex items-center justify-between px-1.5 py-1.5">
             <div className="h-3.5 w-24 rounded bg-slate-200 dark:bg-white/10" />
@@ -118,7 +118,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Search league or country"
-          className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 focus:border-[#16c75a] focus:outline-none"
+          className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 focus:border-[var(--accent)] focus:outline-none"
         />
       </div>
 
@@ -138,7 +138,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
                     onClick={onSelect}
                     className={`flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
                       isActive
-                        ? "bg-[#16c75a]/15 text-[#16c75a] font-semibold"
+                        ? "bg-[var(--accent)]/15 text-[var(--accent)] font-semibold"
                         : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
                     }`}
                   >
@@ -157,7 +157,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
 
       {/* Countries Accordion */}
       {filteredCountries.length > 0 && (
-        <div className="border-t border-slate-200 dark:border-white/[0.06] pt-3 space-y-1">
+        <div className="border-t border-slate-200 dark:border-white/6 pt-3 space-y-1">
           {filteredCountries.map((group) => {
             const isOpen = Boolean(openCountries[group.country] || q);
             return (
@@ -179,7 +179,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
                           onClick={onSelect}
                           className={`flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
                             activeLeagueSlug === l.slug
-                              ? "bg-[#16c75a]/15 text-[#16c75a] font-semibold"
+                              ? "bg-[var(--accent)]/15 text-[var(--accent)] font-semibold"
                               : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
                           }`}
                         >
@@ -219,7 +219,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
                     to={`/cate/${league.sport || sport}/${league.slug}`}
                     className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                       isActive
-                        ? "bg-[#16c75a] text-slate-950 font-semibold"
+                        ? "bg-[var(--accent)] text-slate-950 font-semibold"
                         : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] text-slate-700 dark:text-slate-200"
                     }`}
                   >
@@ -244,7 +244,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
           onClick={() => setMobileModalOpen(false)}
         >
           <div
-            className="w-full sm:max-w-md max-h-[82vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4"
+            className="w-full sm:max-w-md max-h-[82vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -270,8 +270,8 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
       )}
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-[300px] xl:w-[310px] shrink-0">
-        <div className="rounded-2xl border border-slate-200 dark:border-white/[0.07] bg-white dark:bg-[#11151e] p-4 space-y-4">
+      <aside className="hidden lg:block w-[270px] xl:w-[280px] shrink-0">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/[0.07] bg-white dark:bg-[var(--bg-surface)] p-4 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-1.5 text-base font-bold text-slate-900 dark:text-white">
               <span>Leagues</span>
@@ -284,7 +284,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
             {activeLeagueSlug && (
               <Link
                 to={`/cate/${sport}`}
-                className="text-xs font-medium text-[#16c75a] hover:underline"
+                className="text-xs font-medium text-[var(--accent)] hover:underline"
               >
                 All
               </Link>

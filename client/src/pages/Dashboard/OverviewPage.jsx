@@ -6,10 +6,10 @@ import { useSiteSettings } from "../../hooks/useSiteSettings";
 
 const TYPE_META = {
   visit: { label: "Visit", cls: "bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300" },
-  watching: { label: "Watching", cls: "bg-emerald-500/15 text-[#16c75a]" },
+  watching: { label: "Watching", cls: "bg-[var(--accent)]/15 text-[var(--accent)]" },
   register: { label: "Signup", cls: "bg-blue-500/15 text-blue-400" },
   plan_click: { label: "Plan Click", cls: "bg-amber-500/15 text-amber-400" },
-  subscribed: { label: "Subscribed", cls: "bg-emerald-500/20 text-[#16c75a]" },
+  subscribed: { label: "Subscribed", cls: "bg-[var(--accent)]/20 text-[var(--accent)]" },
   missing_server: {
     label: "Warning",
     cls: "bg-amber-500/25 text-amber-600 dark:text-amber-300 border border-amber-500/40",
@@ -30,7 +30,7 @@ function formatTimeAgo(dateVal, nowMs) {
 function SignupsChart({ data = [] }) {
   const maxVal = Math.max(1, ...data.map((d) => d.signups));
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4">
+    <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -43,7 +43,7 @@ function SignupsChart({ data = [] }) {
             <span className="h-2.5 w-2.5 rounded-sm bg-blue-500/80" /> Signups
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#16c75a]" /> Subscribed
+            <span className="h-2.5 w-2.5 rounded-sm bg-[var(--accent)]" /> Subscribed
           </span>
         </div>
       </div>
@@ -66,7 +66,7 @@ function SignupsChart({ data = [] }) {
                 <div
                   title={`${day.label}: ${day.subscribed} subscribed`}
                   style={{ height: `${day.subscribed > 0 ? Math.max(8, subPct) : 3}%` }}
-                  className="w-3 sm:w-4 rounded-t-md bg-[#16c75a] transition-all"
+                  className="w-3 sm:w-4 rounded-t-md bg-[var(--accent)] transition-all"
                 />
               </div>
               <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
@@ -83,7 +83,7 @@ function SignupsChart({ data = [] }) {
 function BreakdownCard({ breakdown, matchesBySport }) {
   const total = Math.max(1, breakdown.total || 0);
   const segments = [
-    { label: "Active Pass", count: breakdown.active || 0, color: "#16c75a", dot: "bg-[#16c75a]" },
+    { label: "Active Pass", count: breakdown.active || 0, color: "var(--accent)", dot: "bg-[var(--accent)]" },
     { label: "Free Users", count: breakdown.free || 0, color: "#3b82f6", dot: "bg-blue-500" },
     { label: "Expired", count: breakdown.expired || 0, color: "#f59e0b", dot: "bg-amber-500" },
     { label: "Suspended", count: breakdown.suspended || 0, color: "#ef4444", dot: "bg-red-500" },
@@ -101,7 +101,7 @@ function BreakdownCard({ breakdown, matchesBySport }) {
   const maxSportCount = Math.max(1, ...matchesBySport.map((m) => m.count));
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-5">
+    <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-5">
       <div>
         <h2 className="text-sm font-bold text-slate-900 dark:text-white">
           Users &amp; Content Breakdown
@@ -178,7 +178,7 @@ function BreakdownCard({ breakdown, matchesBySport }) {
                 <div className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
                   <div
                     style={{ width: `${Math.max(8, Math.round((item.count / maxSportCount) * 100))}%` }}
-                    className="h-full rounded-full bg-[#16c75a]"
+                    className="h-full rounded-full bg-[var(--accent)]"
                   />
                 </div>
                 <span className="w-6 text-right font-bold text-slate-900 dark:text-white">
@@ -281,8 +281,8 @@ const OverviewPage = () => {
             Real-time visitors, live watchers, analytics &amp; activity for {brand}.
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-bold text-[#16c75a]">
-          <span className="h-2 w-2 rounded-full bg-[#16c75a] animate-pulse" />
+        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-3.5 py-1.5 text-xs font-bold text-[var(--accent)]">
+          <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
           Live auto-refresh (10s)
         </div>
       </div>
@@ -293,7 +293,7 @@ const OverviewPage = () => {
           {[1, 2, 3, 4, 5, 6].map((n) => (
             <div
               key={n}
-              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-3"
+              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3"
             >
               <div className="h-3 w-24 rounded bg-slate-200 dark:bg-white/10" />
               <div className="h-8 w-28 rounded bg-slate-200 dark:bg-white/10" />
@@ -303,7 +303,7 @@ const OverviewPage = () => {
         </div>
       ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5">
           <div className="text-xs font-medium text-slate-400">Revenue</div>
           <div className="mt-2 text-3xl font-extrabold text-slate-900 dark:text-white">
             {formatMoney(analytics.revenueTotal)}
@@ -313,7 +313,7 @@ const OverviewPage = () => {
 
         <Link
           to="/dashboard/users"
-          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 hover:border-[#16c75a]/60 transition-colors"
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 hover:border-[var(--accent)]/60 transition-colors"
         >
           <div className="text-xs font-medium text-slate-400">New Users</div>
           <div className="mt-2 text-3xl font-extrabold text-slate-900 dark:text-white">
@@ -324,7 +324,7 @@ const OverviewPage = () => {
 
         <Link
           to="/dashboard/users"
-          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 hover:border-[#16c75a]/60 transition-colors"
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 hover:border-[var(--accent)]/60 transition-colors"
         >
           <div className="text-xs font-medium text-slate-400">Total Subscriptions</div>
           <div className="mt-2 text-3xl font-extrabold text-slate-900 dark:text-white">
@@ -335,7 +335,7 @@ const OverviewPage = () => {
 
         <Link
           to="/dashboard/users"
-          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 hover:border-amber-500/60 transition-colors"
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 hover:border-amber-500/60 transition-colors"
         >
           <div className="text-xs font-medium text-slate-400">Expired Subscriptions</div>
           <div className="mt-2 text-3xl font-extrabold text-amber-500">
@@ -347,26 +347,26 @@ const OverviewPage = () => {
         <button
           type="button"
           onClick={handleJumpToActive}
-          className="text-left rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.06] dark:bg-[#0d2217] p-5 hover:border-[#16c75a] transition-colors cursor-pointer"
+          className="text-left rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/[0.06] dark:bg-[#0d2217] p-5 hover:border-[var(--accent)] transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-emerald-300/80">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-[var(--accent)]/80">
             <span>Active Now</span>
-            <span className="h-2.5 w-2.5 rounded-full bg-[#16c75a] animate-pulse" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)] animate-pulse" />
           </div>
-          <div className="mt-2 text-3xl font-extrabold text-[#16c75a]">
+          <div className="mt-2 text-3xl font-extrabold text-[var(--accent)]">
             {Number(presence.onlineCount || 0).toLocaleString("en-US")}
           </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-emerald-200/70">
+          <div className="mt-1 text-[11px] text-slate-500 dark:text-[var(--accent)]/70">
             {Number(presence.watchingCount || 0).toLocaleString("en-US")} watching right now
           </div>
         </button>
 
         <Link
           to="/dashboard/users"
-          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 hover:border-[#16c75a]/60 transition-colors"
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 hover:border-[var(--accent)]/60 transition-colors"
         >
           <div className="text-xs font-medium text-slate-400">Active Subscriptions</div>
-          <div className="mt-2 text-3xl font-extrabold text-[#16c75a]">
+          <div className="mt-2 text-3xl font-extrabold text-[var(--accent)]">
             {Number(analytics.userBreakdown.active || 0).toLocaleString("en-US")}
           </div>
           <div className="mt-1 text-[11px] text-slate-400">currently active</div>
@@ -388,7 +388,7 @@ const OverviewPage = () => {
         {/* Live Users List */}
         <div
           id="live-users-section"
-          className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden"
+          className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-xs">
             <span className="text-sm font-bold text-slate-900 dark:text-white">
@@ -399,14 +399,14 @@ const OverviewPage = () => {
                 value={visitorSearch}
                 onChange={(e) => setVisitorSearch(e.target.value)}
                 placeholder="Search visitor..."
-                className="w-36 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-[11px] font-normal text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-36 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-[11px] font-normal text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setVisitorTab("all")}
                 className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
                   visitorTab === "all"
-                    ? "bg-[#16c75a] text-slate-950 font-bold"
+                    ? "bg-[var(--accent)] text-slate-950 font-bold"
                     : "border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300"
                 }`}
               >
@@ -417,7 +417,7 @@ const OverviewPage = () => {
                 onClick={() => setVisitorTab("watching")}
                 className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
                   visitorTab === "watching"
-                    ? "bg-[#16c75a] text-slate-950 font-bold"
+                    ? "bg-[var(--accent)] text-slate-950 font-bold"
                     : "border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300"
                 }`}
               >
@@ -443,7 +443,7 @@ const OverviewPage = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`h-2 w-2 rounded-full shrink-0 ${
-                          v.isWatching ? "bg-[#16c75a] animate-pulse" : "bg-blue-400"
+                          v.isWatching ? "bg-[var(--accent)] animate-pulse" : "bg-blue-400"
                         }`}
                       />
                       <span className="font-semibold text-slate-900 dark:text-white truncate">
@@ -453,7 +453,7 @@ const OverviewPage = () => {
                         <span className="text-[11px] text-slate-400 truncate">({v.email})</span>
                       )}
                       {v.hasPass ? (
-                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-[#16c75a]">
+                        <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
                           Subscribed
                         </span>
                       ) : v.isGuest ? (
@@ -468,7 +468,7 @@ const OverviewPage = () => {
                     </div>
                     <div className="text-[11px] text-slate-400 pl-4 truncate">
                       {v.isWatching ? (
-                        <span className="text-[#16c75a] font-medium">
+                        <span className="text-[var(--accent)] font-medium">
                           Watching: {v.matchTitle || v.matchSlug}
                         </span>
                       ) : (
@@ -486,7 +486,7 @@ const OverviewPage = () => {
         </div>
 
         {/* Recent Activity Feed */}
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 px-5 py-3.5">
             <span className="text-sm font-bold text-slate-900 dark:text-white">
               Recent Activity
@@ -495,7 +495,7 @@ const OverviewPage = () => {
               value={activitySearch}
               onChange={(e) => setActivitySearch(e.target.value)}
               placeholder="Search activity..."
-              className="w-36 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-[11px] text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              className="w-36 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-[11px] text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
           {isLoadingNotifs ? (
@@ -545,7 +545,7 @@ const OverviewPage = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Link
           to="/dashboard/matches"
-          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 hover:border-[#16c75a]/60 transition-colors space-y-1"
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 hover:border-[var(--accent)]/60 transition-colors space-y-1"
         >
           <div className="text-sm font-bold text-slate-900 dark:text-white">
             📅 Fetch &amp; Import Matches
@@ -557,7 +557,7 @@ const OverviewPage = () => {
 
         <Link
           to="/dashboard/streams"
-          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 hover:border-[#16c75a]/60 transition-colors space-y-1"
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 hover:border-[var(--accent)]/60 transition-colors space-y-1"
         >
           <div className="text-sm font-bold text-slate-900 dark:text-white">
             📺 Manage Stream Sources
@@ -569,7 +569,7 @@ const OverviewPage = () => {
 
         <Link
           to="/dashboard/users"
-          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 hover:border-[#16c75a]/60 transition-colors space-y-1"
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 hover:border-[var(--accent)]/60 transition-colors space-y-1"
         >
           <div className="text-sm font-bold text-slate-900 dark:text-white">
             👥 Manage Users &amp; Passes

@@ -74,9 +74,9 @@ const SearchModal = () => {
 
           {!isFetching && !debouncedQuery && (
             <div className="px-2 py-3 text-xs text-slate-400">
-              Try searching for <span className="text-[#16c75a] font-medium">Arsenal</span>,{" "}
-              <span className="text-[#16c75a] font-medium">Premier League</span>, or{" "}
-              <span className="text-[#16c75a] font-medium">Lazio</span>.
+              Try searching for <span className="text-[var(--accent)] font-medium">Arsenal</span>,{" "}
+              <span className="text-[var(--accent)] font-medium">Premier League</span>, or{" "}
+              <span className="text-[var(--accent)] font-medium">Lazio</span>.
             </div>
           )}
 
@@ -124,7 +124,7 @@ const SearchModal = () => {
                       <div className="font-medium text-slate-900 dark:text-white">{ev.strEvent}</div>
                       <div className="text-[11px] text-slate-400">{ev.strLeague}</div>
                     </div>
-                    <span className="text-[11px] text-[#16c75a] font-medium">{ev.dateEvent}</span>
+                    <span className="text-[11px] text-[var(--accent)] font-medium">{ev.dateEvent}</span>
                   </Link>
                 ))}
               </div>

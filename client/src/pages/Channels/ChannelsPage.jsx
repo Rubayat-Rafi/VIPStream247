@@ -105,7 +105,7 @@ const ChannelsPage = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search channels..."
-            className="md:w-64 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-4 py-2 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            className="md:w-64 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-2 text-xs text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
 
@@ -123,8 +123,8 @@ const ChannelsPage = () => {
             onClick={() => setSelectedCategory("all")}
             className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
               selectedCategory === "all"
-                ? "bg-[#16c75a] text-slate-950 font-bold"
-                : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] text-slate-600 dark:text-slate-300 hover:border-[#16c75a]/60"
+                ? "bg-[var(--accent)] text-slate-950 font-bold"
+                : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/60"
             }`}
           >
             All Channels
@@ -136,8 +136,8 @@ const ChannelsPage = () => {
               onClick={() => setSelectedCategory(s.slug)}
               className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
                 selectedCategory === s.slug
-                  ? "bg-[#16c75a] text-slate-950 font-bold"
-                  : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] text-slate-600 dark:text-slate-300 hover:border-[#16c75a]/60"
+                  ? "bg-[var(--accent)] text-slate-950 font-bold"
+                  : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/60"
               }`}
             >
               {s.name}
@@ -161,7 +161,7 @@ const ChannelsPage = () => {
                 </div>
               ) : detailData?.locked ? (
                 <div className="h-full w-full flex flex-col items-center justify-center gap-4 px-6 text-center bg-gradient-to-b from-[#0d1422] to-[#070b12]">
-                  <div className="rounded-full bg-[#16c75a]/15 border border-[#16c75a]/30 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#16c75a]">
+                  <div className="rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/30 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
                     Premium Channel
                   </div>
                   <h2 className="text-lg sm:text-xl font-extrabold text-white">
@@ -175,7 +175,7 @@ const ChannelsPage = () => {
                   <div className="flex flex-wrap items-center justify-center gap-3">
                     <Link
                       to="/price"
-                      className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-6 py-2.5 text-xs font-bold text-slate-950 transition-colors"
+                      className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-xs font-bold text-slate-950 transition-colors"
                     >
                       Get a Pass
                     </Link>
@@ -220,9 +220,9 @@ const ChannelsPage = () => {
 
             {/* Active Channel Info & Server Switcher */}
             {activeChannelMeta && (
-              <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#16c75a] animate-pulse shrink-0" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
                   <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
                     {activeChannelMeta.name}
                   </span>
@@ -240,8 +240,8 @@ const ChannelsPage = () => {
                         onClick={() => setServerIdx(idx)}
                         className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                           safeServerIdx === idx
-                            ? "bg-[#16c75a] text-slate-950"
-                            : "border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#16c75a]"
+                            ? "bg-[var(--accent)] text-slate-950"
+                            : "border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[var(--accent)]"
                         }`}
                       >
                         {s.label}
@@ -254,7 +254,7 @@ const ChannelsPage = () => {
           </div>
 
           {/* Channel List */}
-          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden h-fit">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden h-fit">
             <div className="border-b border-slate-200 dark:border-white/10 px-4 py-3 text-sm font-bold text-slate-900 dark:text-white">
               Channels ({filteredChannels.length})
             </div>
@@ -288,7 +288,7 @@ const ChannelsPage = () => {
                       onClick={() => handleSelectChannel(ch._id)}
                       className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left text-xs transition-colors cursor-pointer ${
                         isActive
-                          ? "bg-[#16c75a]/15 text-[#16c75a]"
+                          ? "bg-[var(--accent)]/15 text-[var(--accent)]"
                           : "hover:bg-slate-50 dark:hover:bg-white/[0.03] text-slate-700 dark:text-slate-200"
                       }`}
                     >

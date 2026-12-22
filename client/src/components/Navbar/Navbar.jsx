@@ -141,7 +141,7 @@ const Navbar = () => {
                 to="/why-us"
                 className={({ isActive }) =>
                   isActive
-                    ? "text-[#16c75a]"
+                    ? "text-[var(--accent)]"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
                 }
               >
@@ -151,7 +151,7 @@ const Navbar = () => {
                 to="/channels"
                 className={({ isActive }) =>
                   isActive
-                    ? "text-[#16c75a]"
+                    ? "text-[var(--accent)]"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
                 }
               >
@@ -161,7 +161,7 @@ const Navbar = () => {
                 to="/price"
                 className={({ isActive }) =>
                   isActive
-                    ? "text-[#16c75a]"
+                    ? "text-[var(--accent)]"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
                 }
               >
@@ -172,8 +172,8 @@ const Navbar = () => {
                   to="/dashboard"
                   className={({ isActive }) =>
                     isActive
-                      ? "text-[#16c75a] font-semibold"
-                      : "text-emerald-500 hover:text-emerald-400 transition-colors"
+                      ? "text-[var(--accent)] font-semibold"
+                      : "text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors"
                   }
                 >
                   Dashboard
@@ -220,7 +220,7 @@ const Navbar = () => {
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search"
-              className="flex items-center gap-2 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#161b26] px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-emerald-500/50 transition-colors cursor-pointer"
+              className="flex items-center gap-2 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#161b26] px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/50 transition-colors cursor-pointer"
             >
               <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z" />
@@ -267,7 +267,7 @@ const Navbar = () => {
                     {user.role === "admin" && (
                       <Link
                         to="/dashboard"
-                        className="block rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#16c75a] hover:bg-emerald-500/10 transition-colors"
+                        className="block rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors"
                       >
                         Dashboard
                       </Link>
@@ -302,13 +302,13 @@ const Navbar = () => {
               <>
                 <Link
                   to="/auth/login"
-                  className="rounded-full border border-emerald-500/60 px-4 py-1.5 text-xs font-semibold text-slate-800 dark:text-white hover:bg-emerald-500/10 transition-colors whitespace-nowrap"
+                  className="rounded-full border border-[var(--accent)]/60 px-4 py-1.5 text-xs font-semibold text-slate-800 dark:text-white hover:bg-[var(--accent)]/10 transition-colors whitespace-nowrap"
                 >
                   Sign in
                 </Link>
                 <Link
                   to="/price"
-                  className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-4 py-1.5 text-xs font-semibold text-slate-950 transition-colors whitespace-nowrap"
+                  className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-semibold text-slate-950 transition-colors whitespace-nowrap"
                 >
                   Get Pass
                 </Link>
@@ -331,7 +331,7 @@ const Navbar = () => {
                       <span
                         className={`flex h-11 w-11 items-center justify-center rounded-full border text-lg transition-all ${
                           isActive
-                            ? "border-[#16c75a] ring-2 ring-[#16c75a]/60 bg-[#16c75a]/10"
+                            ? "border-[var(--accent)] ring-2 ring-[var(--accent)]/60 bg-[var(--accent)]/10"
                             : "border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26]"
                         }`}
                       >
@@ -361,7 +361,7 @@ const Navbar = () => {
                         <span
                           className={`flex h-11 w-11 items-center justify-center rounded-full border text-lg transition-all ${
                             isActive
-                              ? "border-[#16c75a] ring-2 ring-[#16c75a]/60 bg-[#16c75a]/10"
+                              ? "border-[var(--accent)] ring-2 ring-[var(--accent)]/60 bg-[var(--accent)]/10"
                               : "border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26]"
                           }`}
                         >
@@ -438,7 +438,7 @@ const Navbar = () => {
                   className={({ isActive }) =>
                     `shrink-0 flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm border-b-2 transition-colors ${
                       isActive
-                        ? "border-[#16c75a] text-slate-900 dark:text-white font-semibold"
+                        ? "border-[var(--accent)] text-slate-900 dark:text-white font-semibold"
                         : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                     }`
                   }
@@ -456,7 +456,7 @@ const Navbar = () => {
                     className={({ isActive }) =>
                       `shrink-0 flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm border-b-2 transition-colors ${
                         isActive
-                          ? "border-[#16c75a] text-slate-900 dark:text-white font-semibold"
+                          ? "border-[var(--accent)] text-slate-900 dark:text-white font-semibold"
                           : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                       }`
                     }
@@ -549,7 +549,7 @@ const Navbar = () => {
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close menu"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-slate-300 hover:border-[#16c75a] cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-slate-300 hover:border-[var(--accent)] cursor-pointer"
               >
                 ✕
               </button>
@@ -597,7 +597,7 @@ const Navbar = () => {
                 <Link
                   to="/dashboard"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="block rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#16c75a] hover:bg-emerald-500/10"
+                  className="block rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/10"
                 >
                   Admin Dashboard
                 </Link>
@@ -609,7 +609,7 @@ const Navbar = () => {
             <button
               type="button"
               onClick={toggleTheme}
-              className="w-full rounded-full border border-slate-200 dark:border-white/10 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+              className="w-full rounded-full border border-slate-200 dark:border-white/10 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
             >
               {theme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode"}
             </button>
@@ -632,14 +632,14 @@ const Navbar = () => {
                 <Link
                   to="/auth/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-full border border-emerald-500/60 py-2 text-center text-xs font-semibold text-slate-800 dark:text-white"
+                  className="rounded-full border border-[var(--accent)]/60 py-2 text-center text-xs font-semibold text-slate-800 dark:text-white"
                 >
                   Sign in
                 </Link>
                 <Link
                   to="/price"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-full bg-[#16c75a] py-2 text-center text-xs font-semibold text-slate-950"
+                  className="rounded-full bg-[var(--accent)] py-2 text-center text-xs font-semibold text-slate-950"
                 >
                   Get Pass
                 </Link>

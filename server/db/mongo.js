@@ -1,5 +1,6 @@
 const { MongoClient } = require("mongodb");
 const crypto = require("crypto");
+const { setDynamicOrigins } = require("../utils/origins");
 
 const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017";
 const DB_NAME = process.env.MONGO_DB || "centgo_iptv";
@@ -35,19 +36,39 @@ async function seedInitialData(database) {
     enabled: true,
     durationSeconds: 60,
   };
+  const defaultThemeColors = {
+    accentColor: "#16c75a",
+    accentHoverColor: "#19d863",
+    darkBgPrimary: "#0b0f17",
+    darkBgSurface: "#11151e",
+    lightBgPrimary: "#f8fafc",
+    lightBgSurface: "#ffffff",
+  };
+  const defaultSmtpConfig = {
+    brevoApiKey: String(process.env.BREVO_API_KEY || "").trim(),
+    siteUrl: String(process.env.SITE_URL || "https://viaplaycast.com").trim(),
+    logoUrl: String(process.env.LOGO_URL || "").trim(),
+    senderName: String(process.env.SMTP_SENDER_NAME || "ViaPlayCast").trim(),
+    senderEmail: String(process.env.SMTP_SENDER_EMAIL || "support@streamhubmedia.com").trim(),
+    expiryReminderDays: String(process.env.SUB_EXPIRY_REMINDER_DAYS || "5,2,1").trim(),
+  };
   if (!existingSettings) {
     await settingsCol.insertOne({
       _id: "default",
-      brand: "VIPStream247",
-      tagline: "VIPStream247 Live Sports",
+      brand: "ViaPlayCast",
+      tagline: "ViaPlayCast Live Sports",
       logoUrl: "",
       lightLogoUrl: "",
+      faviconUrl: "",
       showBrandText: false,
       defaultTheme: "dark",
       matchDurationHours: 3,
       pricingPlans: [],
       affiliateConfig: defaultAffiliateConfig,
       trialConfig: defaultTrialConfig,
+      themeColors: defaultThemeColors,
+      allowedOrigins: [],
+      smtpConfig: defaultSmtpConfig,
       updatedAt: new Date(),
     });
   } else {
@@ -60,12 +81,24 @@ async function seedInitialData(database) {
     if (!existingSettings.trialConfig) {
       patch.trialConfig = defaultTrialConfig;
     }
+    if (!existingSettings.themeColors) {
+      patch.themeColors = defaultThemeColors;
+    }
+    if (!Array.isArray(existingSettings.allowedOrigins)) {
+      patch.allowedOrigins = [];
+    }
+    if (!existingSettings.smtpConfig) {
+      patch.smtpConfig = defaultSmtpConfig;
+    }
     if (typeof existingSettings.matchDurationHours !== "number") {
       patch.matchDurationHours = 3;
     }
     if (Object.keys(patch).length > 0) {
       patch.updatedAt = new Date();
       await settingsCol.updateOne({ _id: "default" }, { $set: patch });
+    }
+    if (Array.isArray(existingSettings.allowedOrigins)) {
+      setDynamicOrigins(existingSettings.allowedOrigins);
     }
   }
 

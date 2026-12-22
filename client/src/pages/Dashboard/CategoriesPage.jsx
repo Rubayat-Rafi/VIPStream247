@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAxiosSecure } from "../../hooks/useAxiosSecure";
+import ConfirmDeleteModal from "../../components/ConfirmDeleteModal/ConfirmDeleteModal";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -19,6 +20,7 @@ const CategoriesPage = () => {
   const [catHidden, setCatHidden] = useState(false);
   const [catSearch, setCatSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
 
   const showNotice = (type, text) => {
@@ -113,6 +115,7 @@ const CategoriesPage = () => {
     onSuccess: () => {
       invalidateSports();
       if (editingId) resetForm();
+      setDeleteTarget(null);
       showNotice("success", "Category deleted.");
     },
     onError: (err) => showNotice("error", err?.response?.data?.error || "Failed to delete category."),
@@ -175,7 +178,7 @@ const CategoriesPage = () => {
           className={`rounded-xl border px-4 py-2.5 text-xs ${
             feedback.type === "error"
               ? "border-red-500/30 bg-red-500/10 text-red-400"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+              : "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]"
           }`}
         >
           {feedback.text}
@@ -185,7 +188,7 @@ const CategoriesPage = () => {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 h-fit"
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4 h-fit"
         >
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -210,7 +213,7 @@ const CategoriesPage = () => {
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
                 placeholder="e.g. Cricket"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
             <div>
@@ -219,7 +222,7 @@ const CategoriesPage = () => {
                 value={catSlug}
                 onChange={(e) => setCatSlug(e.target.value)}
                 placeholder="e.g. cricket"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
             <div>
@@ -228,7 +231,7 @@ const CategoriesPage = () => {
                 value={catDbSport}
                 onChange={(e) => setCatDbSport(e.target.value)}
                 placeholder="e.g. Cricket"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -246,7 +249,7 @@ const CategoriesPage = () => {
                   type="button"
                   disabled={uploadImageMutation.isPending}
                   onClick={() => fileInputRef.current?.click()}
-                  className="rounded-full bg-[#16c75a]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 disabled:opacity-60 cursor-pointer"
+                  className="rounded-full bg-[var(--accent)]/15 px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 disabled:opacity-60 cursor-pointer"
                 >
                   {uploadImageMutation.isPending ? "Uploading..." : "Upload to CDN"}
                 </button>
@@ -263,7 +266,7 @@ const CategoriesPage = () => {
                   value={catImageUrl}
                   onChange={(e) => setCatImageUrl(e.target.value)}
                   placeholder="https://... (overrides emoji)"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -274,7 +277,7 @@ const CategoriesPage = () => {
                 <input
                   value={catIcon}
                   onChange={(e) => setCatIcon(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div className="flex items-end pb-2">
@@ -283,7 +286,7 @@ const CategoriesPage = () => {
                     type="checkbox"
                     checked={catPrimary}
                     onChange={(e) => setCatPrimary(e.target.checked)}
-                    className="accent-[#16c75a]"
+                    className="accent-[var(--accent)]"
                   />
                   Primary
                 </label>
@@ -294,7 +297,7 @@ const CategoriesPage = () => {
                     type="checkbox"
                     checked={catHidden}
                     onChange={(e) => setCatHidden(e.target.checked)}
-                    className="accent-[#16c75a]"
+                    className="accent-[var(--accent)]"
                   />
                   Hidden
                 </label>
@@ -305,13 +308,13 @@ const CategoriesPage = () => {
           <button
             type="submit"
             disabled={isSaving}
-            className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+            className="w-full rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
           >
             {isSaving ? "Saving..." : editingId ? "Update Category" : "Add Category"}
           </button>
         </form>
 
-        <div className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
+        <div className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
             <span>All Categories ({filteredSports.length})</span>
             <div className="flex flex-wrap items-center gap-2">
@@ -319,12 +322,12 @@ const CategoriesPage = () => {
                 value={catSearch}
                 onChange={(e) => setCatSearch(e.target.value)}
                 placeholder="Search categories..."
-                className="w-44 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-normal text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-44 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-normal text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
               <select
                 value={catFilter}
                 onChange={(e) => setCatFilter(e.target.value)}
-                className="rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-medium text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-medium text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               >
                 <option value="all">All</option>
                 <option value="primary">Primary Navbar</option>
@@ -403,7 +406,7 @@ const CategoriesPage = () => {
                     }
                     className={`rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
                       s.primary !== false
-                        ? "bg-emerald-500/15 text-[#16c75a]"
+                        ? "bg-[var(--accent)]/15 text-[var(--accent)]"
                         : "bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-300"
                     }`}
                   >
@@ -428,17 +431,13 @@ const CategoriesPage = () => {
                   <button
                     type="button"
                     onClick={() => handleEdit(s)}
-                    className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+                    className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (window.confirm(`Delete category "${s.name}"?`)) {
-                        deleteMutation.mutate(s._id);
-                      }
-                    }}
+                    onClick={() => setDeleteTarget(s)}
                     className="rounded-full border border-red-500/30 px-2.5 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
                   >
                     Delete
@@ -450,6 +449,14 @@ const CategoriesPage = () => {
           </div>
         </div>
       </div>
+      <ConfirmDeleteModal
+        open={Boolean(deleteTarget)}
+        title="Delete Category"
+        description={`Delete category "${deleteTarget?.name || ""}"?`}
+        isPending={deleteMutation.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget._id)}
+      />
     </div>
   );
 };

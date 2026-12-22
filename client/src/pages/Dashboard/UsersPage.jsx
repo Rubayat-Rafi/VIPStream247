@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useApp } from "../../context/AppContext";
 import { useAxiosPublic } from "../../hooks/useAxiosPublic";
 import { useAxiosSecure } from "../../hooks/useAxiosSecure";
+import ConfirmDeleteModal from "../../components/ConfirmDeleteModal/ConfirmDeleteModal";
 
 function toLocalDateTimeInput(dateVal) {
   if (!dateVal) return "";
@@ -96,7 +97,7 @@ function PlanFieldsSection({ plans, state, setState, showToggle = true }) {
                     : {}),
                 }))
               }
-              className="accent-[#16c75a]"
+              className="accent-[var(--accent)]"
             />
             Active Pass
           </label>
@@ -109,7 +110,7 @@ function PlanFieldsSection({ plans, state, setState, showToggle = true }) {
           <select
             value={state.planId || "free"}
             onChange={(e) => handlePlanPick(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="free">Free / No Active Plan</option>
             {plans.map((p) => (
@@ -126,7 +127,7 @@ function PlanFieldsSection({ plans, state, setState, showToggle = true }) {
             value={state.plan}
             onChange={(e) => setState((prev) => ({ ...prev, plan: e.target.value }))}
             placeholder="e.g. 1 Month Pass"
-            className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
 
@@ -140,7 +141,7 @@ function PlanFieldsSection({ plans, state, setState, showToggle = true }) {
             value={state.durationDays}
             onChange={(e) => handleDurationChange(e.target.value)}
             placeholder="e.g. 30"
-            className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
 
@@ -158,7 +159,7 @@ function PlanFieldsSection({ plans, state, setState, showToggle = true }) {
                 hasPass: e.target.value ? true : prev.hasPass,
               }))
             }
-            className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
       </div>
@@ -223,6 +224,7 @@ const UsersPage = () => {
   const [viewingUser, setViewingUser] = useState(null);
   const [editingUser, setEditingUser] = useState(null);
   const [editForm, setEditForm] = useState(null);
+  const [deleteUserTarget, setDeleteUserTarget] = useState(null);
 
   const showToast = (type, text) => {
     setFeedback({ type, text });
@@ -321,6 +323,7 @@ const UsersPage = () => {
     mutationFn: (id) => axiosSecure.delete(`/admin/users/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      setDeleteUserTarget(null);
       showToast("success", "User deleted.");
     },
     onError: (err) => {
@@ -449,14 +452,14 @@ const UsersPage = () => {
           <button
             type="button"
             onClick={() => openGrantModal("")}
-            className="rounded-full border border-[#16c75a]/50 bg-[#16c75a]/10 hover:bg-[#16c75a]/20 px-4 py-2.5 text-xs font-bold text-[#16c75a] cursor-pointer"
+            className="rounded-full border border-[var(--accent)]/50 bg-[var(--accent)]/10 hover:bg-[var(--accent)]/20 px-4 py-2.5 text-xs font-bold text-[var(--accent)] cursor-pointer"
           >
             Give Subscription
           </button>
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-5 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+            className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
           >
             + Create User
           </button>
@@ -467,13 +470,13 @@ const UsersPage = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { label: "Total Users", value: stats.total, cls: "text-slate-900 dark:text-white" },
-          { label: "Active Passes", value: stats.active, cls: "text-[#16c75a]" },
+          { label: "Active Passes", value: stats.active, cls: "text-[var(--accent)]" },
           { label: "Suspended", value: stats.suspended, cls: "text-red-400" },
           { label: "Admins", value: stats.admins, cls: "text-blue-400" },
         ].map((card) => (
           <div
             key={card.label}
-            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-4 py-3"
+            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-3"
           >
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               {card.label}
@@ -488,7 +491,7 @@ const UsersPage = () => {
           className={`rounded-xl border px-4 py-2.5 text-xs ${
             feedback.type === "error"
               ? "border-red-500/30 bg-red-500/10 text-red-400"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+              : "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]"
           }`}
         >
           {feedback.text}
@@ -515,8 +518,8 @@ const UsersPage = () => {
               }}
               className={`rounded-full px-3.5 py-1.5 text-[11px] font-semibold cursor-pointer ${
                 statusFilter === f.id
-                  ? "bg-[#16c75a] text-slate-950 font-bold"
-                  : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] text-slate-600 dark:text-slate-300 hover:border-[#16c75a]/60"
+                  ? "bg-[var(--accent)] text-slate-950 font-bold"
+                  : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/60"
               }`}
             >
               {f.label}
@@ -531,7 +534,7 @@ const UsersPage = () => {
               setRoleFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-3.5 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            className="rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="all">All Roles</option>
             <option value="user">User</option>
@@ -544,7 +547,7 @@ const UsersPage = () => {
               setLimit(Number(e.target.value));
               setPage(1);
             }}
-            className="rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            className="rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
           >
             <option value={10}>10 / page</option>
             <option value={20}>20 / page</option>
@@ -555,17 +558,17 @@ const UsersPage = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, email, or plan..."
-            className="sm:w-60 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-4 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            className="sm:w-60 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
       </div>
 
       {/* Users Table */}
-      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
+      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
           <span>Registered Users ({total})</span>
           {isFetching && !isLoading && (
-            <span className="text-[11px] font-medium text-[#16c75a]">Refreshing...</span>
+            <span className="text-[11px] font-medium text-[var(--accent)]">Refreshing...</span>
           )}
         </div>
 
@@ -655,7 +658,7 @@ const UsersPage = () => {
                             Suspended
                           </span>
                         ) : status === "active" ? (
-                          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-[#16c75a]">
+                          <span className="rounded-full bg-[var(--accent)]/15 px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
                             Active
                           </span>
                         ) : status === "expired" ? (
@@ -673,14 +676,14 @@ const UsersPage = () => {
                           <button
                             type="button"
                             onClick={() => setViewingUser(u)}
-                            className="rounded-full border border-slate-200 dark:border-white/15 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+                            className="rounded-full border border-slate-200 dark:border-white/15 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
                           >
                             View
                           </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(u)}
-                            className="rounded-full bg-[#16c75a]/15 px-2.5 py-1 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 cursor-pointer"
+                            className="rounded-full bg-[var(--accent)]/15 px-2.5 py-1 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 cursor-pointer"
                           >
                             Edit
                           </button>
@@ -695,7 +698,7 @@ const UsersPage = () => {
                             }
                             className={`rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-40 ${
                               u.isSuspended
-                                ? "border border-emerald-500/40 text-[#16c75a] hover:bg-emerald-500/10"
+                                ? "border border-[var(--accent)]/40 text-[var(--accent)] hover:bg-[var(--accent)]/10"
                                 : "border border-amber-500/40 text-amber-400 hover:bg-amber-500/10"
                             }`}
                           >
@@ -704,11 +707,7 @@ const UsersPage = () => {
                           <button
                             type="button"
                             disabled={isSelf || deleteUserMutation.isPending}
-                            onClick={() => {
-                              if (window.confirm(`Delete user "${u.email}" permanently?`)) {
-                                deleteUserMutation.mutate(u._id);
-                              }
-                            }}
+                            onClick={() => setDeleteUserTarget(u)}
                             className="rounded-full border border-red-500/30 px-2.5 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer disabled:opacity-40"
                           >
                             Delete
@@ -733,7 +732,7 @@ const UsersPage = () => {
               type="button"
               disabled={page <= 1 || isFetching}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] disabled:opacity-40 cursor-pointer"
+              className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
             >
               Prev
             </button>
@@ -744,7 +743,7 @@ const UsersPage = () => {
               type="button"
               disabled={page >= totalPages || isFetching}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] disabled:opacity-40 cursor-pointer"
+              className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer"
             >
               Next
             </button>
@@ -761,7 +760,7 @@ const UsersPage = () => {
           <form
             onSubmit={handleGrantSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-6 space-y-4 text-xs shadow-2xl my-auto"
+            className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-6 space-y-4 text-xs shadow-2xl my-auto"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -784,7 +783,7 @@ const UsersPage = () => {
                 value={grantForm.email}
                 onChange={(e) => setGrantForm((prev) => ({ ...prev, email: e.target.value }))}
                 placeholder="user@example.com"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3.5 py-2.5 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3.5 py-2.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -806,7 +805,7 @@ const UsersPage = () => {
               <button
                 type="submit"
                 disabled={grantByEmailMutation.isPending}
-                className="rounded-full bg-[#16c75a] hover:bg-[#19d863] disabled:opacity-60 px-6 py-2 text-xs font-bold text-slate-950 cursor-pointer"
+                className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 px-6 py-2 text-xs font-bold text-slate-950 cursor-pointer"
               >
                 {grantByEmailMutation.isPending ? "Granting..." : "Give Subscription"}
               </button>
@@ -824,7 +823,7 @@ const UsersPage = () => {
           <form
             onSubmit={handleCreateSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-6 space-y-4 text-xs shadow-2xl my-auto"
+            className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-6 space-y-4 text-xs shadow-2xl my-auto"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">Create User</h2>
@@ -844,7 +843,7 @@ const UsersPage = () => {
                   value={createForm.name}
                   onChange={(e) => setCreateForm((p) => ({ ...p, name: e.target.value }))}
                   placeholder="John Doe"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -855,7 +854,7 @@ const UsersPage = () => {
                   value={createForm.email}
                   onChange={(e) => setCreateForm((p) => ({ ...p, email: e.target.value }))}
                   placeholder="user@example.com"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -867,7 +866,7 @@ const UsersPage = () => {
                   value={createForm.password}
                   onChange={(e) => setCreateForm((p) => ({ ...p, password: e.target.value }))}
                   placeholder="••••••"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -875,7 +874,7 @@ const UsersPage = () => {
                 <select
                   value={createForm.role}
                   onChange={(e) => setCreateForm((p) => ({ ...p, role: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 >
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
@@ -891,7 +890,7 @@ const UsersPage = () => {
                 value={createForm.notes}
                 onChange={(e) => setCreateForm((p) => ({ ...p, notes: e.target.value }))}
                 placeholder="e.g. Manual payment via PayPal"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -916,7 +915,7 @@ const UsersPage = () => {
               <button
                 type="submit"
                 disabled={createUserMutation.isPending}
-                className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-5 py-2 text-xs font-bold text-slate-950 cursor-pointer"
+                className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-2 text-xs font-bold text-slate-950 cursor-pointer"
               >
                 {createUserMutation.isPending ? "Creating..." : "Create User"}
               </button>
@@ -933,7 +932,7 @@ const UsersPage = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-6 space-y-4 text-xs shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-6 space-y-4 text-xs shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">User Details</h2>
@@ -993,7 +992,7 @@ const UsersPage = () => {
                   setViewingUser(null);
                   openEditModal(target);
                 }}
-                className="rounded-full bg-[#16c75a] px-4 py-2 text-xs font-bold text-slate-950 cursor-pointer"
+                className="rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-slate-950 cursor-pointer"
               >
                 Edit User
               </button>
@@ -1021,7 +1020,7 @@ const UsersPage = () => {
           <form
             onSubmit={handleEditSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-6 space-y-4 text-xs shadow-2xl my-auto"
+            className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-6 space-y-4 text-xs shadow-2xl my-auto"
           >
             <div className="flex items-center justify-between">
               <div>
@@ -1046,7 +1045,7 @@ const UsersPage = () => {
                 <input
                   value={editForm.name}
                   onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -1056,7 +1055,7 @@ const UsersPage = () => {
                   required
                   value={editForm.email}
                   onChange={(e) => setEditForm((p) => ({ ...p, email: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -1069,7 +1068,7 @@ const UsersPage = () => {
                   value={editForm.password}
                   onChange={(e) => setEditForm((p) => ({ ...p, password: e.target.value }))}
                   placeholder="Optional"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -1078,7 +1077,7 @@ const UsersPage = () => {
                   value={editForm.role}
                   disabled={String(editingUser._id) === String(currentUser?.id || "")}
                   onChange={(e) => setEditForm((p) => ({ ...p, role: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none disabled:opacity-50"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none disabled:opacity-50"
                 >
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
@@ -1094,7 +1093,7 @@ const UsersPage = () => {
                 value={editForm.notes}
                 onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))}
                 placeholder="Internal note..."
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -1123,7 +1122,7 @@ const UsersPage = () => {
               <button
                 type="submit"
                 disabled={updateUserMutation.isPending}
-                className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-5 py-2 text-xs font-bold text-slate-950 cursor-pointer"
+                className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-2 text-xs font-bold text-slate-950 cursor-pointer"
               >
                 {updateUserMutation.isPending ? "Saving..." : "Save Changes"}
               </button>
@@ -1131,6 +1130,14 @@ const UsersPage = () => {
           </form>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(deleteUserTarget)}
+        title="Delete User"
+        description={`Delete user "${deleteUserTarget?.email || ""}" permanently? This action cannot be undone.`}
+        isPending={deleteUserMutation.isPending}
+        onCancel={() => setDeleteUserTarget(null)}
+        onConfirm={() => deleteUserTarget && deleteUserMutation.mutate(deleteUserTarget._id)}
+      />
     </div>
   );
 };

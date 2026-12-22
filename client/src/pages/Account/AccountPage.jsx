@@ -71,7 +71,7 @@ const AccountPage = () => {
             <div className="h-8 w-36 rounded-lg bg-slate-200 dark:bg-white/10" />
             <div className="h-4 w-64 rounded-lg bg-slate-200 dark:bg-white/10" />
           </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] divide-y divide-slate-200 dark:divide-white/[0.06]">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] divide-y divide-slate-200 dark:divide-white/[0.06]">
             {[1, 2, 3, 4].map((row) => (
               <div key={row} className="flex items-center justify-between px-6 py-4">
                 <div className="h-4 w-24 rounded bg-slate-200 dark:bg-white/10" />
@@ -94,7 +94,7 @@ const AccountPage = () => {
           </p>
           <Link
             to="/auth/login?next=/account"
-            className="inline-block rounded-full bg-[#16c75a] px-6 py-2.5 text-xs font-bold text-slate-950"
+            className="inline-block rounded-full bg-[var(--accent)] px-6 py-2.5 text-xs font-bold text-slate-950"
           >
             Sign in
           </Link>
@@ -145,7 +145,7 @@ const AccountPage = () => {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] divide-y divide-slate-200 dark:divide-white/[0.06] text-sm">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] divide-y divide-slate-200 dark:divide-white/[0.06] text-sm">
           <div className="flex items-center justify-between px-6 py-4">
             <span className="text-slate-500 dark:text-slate-400">Name</span>
             <span className="font-semibold text-slate-900 dark:text-white">{user.name}</span>
@@ -163,7 +163,7 @@ const AccountPage = () => {
           <div className="flex items-center justify-between px-6 py-4">
             <span className="text-slate-500 dark:text-slate-400">Subscription</span>
             {isPassActive ? (
-              <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-[#16c75a]">
+              <span className="rounded-full bg-[var(--accent)]/15 px-3 py-1 text-xs font-bold text-[var(--accent)]">
                 {user.plan}
                 {user.planExpiresAt
                   ? ` (expires ${new Date(user.planExpiresAt).toISOString().slice(0, 10)})`
@@ -184,14 +184,14 @@ const AccountPage = () => {
         <div className="flex flex-wrap items-center gap-3">
           <Link
             to="/price"
-            className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors"
+            className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors"
           >
             {isPassActive ? "Change Plan" : isExpired ? "Renew Plan" : "Get a Pass"}
           </Link>
           {user.role === "admin" && (
             <Link
               to="/dashboard"
-              className="rounded-full border border-emerald-500/40 px-5 py-2.5 text-xs font-semibold text-[#16c75a] hover:bg-emerald-500/10 transition-colors"
+              className="rounded-full border border-[var(--accent)]/40 px-5 py-2.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors"
             >
               Open Admin Dashboard
             </Link>
@@ -209,7 +209,7 @@ const AccountPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
           <form
             onSubmit={handleNameSubmit}
-            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 h-fit"
+            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4 h-fit"
           >
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Change Name</h2>
             {nameStatus.text && (
@@ -217,7 +217,7 @@ const AccountPage = () => {
                 className={`rounded-xl border px-3 py-2 text-xs ${
                   nameStatus.type === "error"
                     ? "border-red-500/30 bg-red-500/10 text-red-400"
-                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                    : "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]"
                 }`}
               >
                 {nameStatus.text}
@@ -234,13 +234,13 @@ const AccountPage = () => {
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 placeholder="Your name"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={updateNameMutation.isPending}
-              className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] disabled:opacity-60 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer"
+              className="w-full rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer"
             >
               {updateNameMutation.isPending ? "Saving..." : "Save Name"}
             </button>
@@ -248,7 +248,7 @@ const AccountPage = () => {
 
           <form
             onSubmit={handlePasswordSubmit}
-            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 h-fit"
+            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4 h-fit"
           >
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Change Password</h2>
             {passwordStatus.text && (
@@ -256,7 +256,7 @@ const AccountPage = () => {
                 className={`rounded-xl border px-3 py-2 text-xs ${
                   passwordStatus.type === "error"
                     ? "border-red-500/30 bg-red-500/10 text-red-400"
-                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                    : "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]"
                 }`}
               >
                 {passwordStatus.text}
@@ -273,7 +273,7 @@ const AccountPage = () => {
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -288,7 +288,7 @@ const AccountPage = () => {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="At least 6 characters"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <div>
@@ -303,14 +303,14 @@ const AccountPage = () => {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={changePasswordMutation.isPending}
-              className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] disabled:opacity-60 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer"
+              className="w-full rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer"
             >
               {changePasswordMutation.isPending ? "Updating..." : "Update Password"}
             </button>
