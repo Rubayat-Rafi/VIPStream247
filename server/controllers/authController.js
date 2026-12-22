@@ -1,6 +1,11 @@
+const crypto = require("crypto");
 const { getDb, hashPassword, verifyPassword } = require("../db/mongo");
 const { signJwt, verifyJwt } = require("../utils/jwt");
 const { recordNotification } = require("../services/presenceService");
+const {
+  getBrandConfig,
+  sendPasswordResetEmail,
+} = require("../utils/sendSubscriptionEmail");
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -42,13 +47,19 @@ async function login(req, res) {
     email: user.email,
     role: user.role || "user",
   });
-  await db.collection("sessions").insertOne({
-    token: jti,
-    userId: user._id,
-    email: user.email,
-    createdAt: new Date(),
-    expiresAt,
-  });
+  await db.collection("sessions").updateOne(
+    { email: user.email },
+    {
+      $set: {
+        token: jti,
+        userId: user._id,
+        email: user.email,
+        createdAt: new Date(),
+        expiresAt,
+      },
+    },
+    { upsert: true }
+  );
 
   return res.json({
     token,
@@ -100,13 +111,19 @@ async function register(req, res) {
     role: newUserDoc.role,
   });
 
-  await db.collection("sessions").insertOne({
-    token: jti,
-    userId: insertResult.insertedId,
-    email: newUserDoc.email,
-    createdAt: new Date(),
-    expiresAt,
-  });
+  await db.collection("sessions").updateOne(
+    { email: newUserDoc.email },
+    {
+      $set: {
+        token: jti,
+        userId: insertResult.insertedId,
+        email: newUserDoc.email,
+        createdAt: new Date(),
+        expiresAt,
+      },
+    },
+    { upsert: true }
+  );
 
   await recordNotification(db, {
     type: "register",
@@ -144,37 +161,190 @@ async function logout(req, res) {
 
 async function recordPlanClick(req, res) {
   const { planId, planName, offerId, price, a, aff_sub3 } = req.body || {};
-  await getDb()
-    .collection("users")
-    .updateOne(
-      { email: req.user.email },
+  const db = getDb();
+  const normalizedEmail = String(req.user.email || "").trim().toLowerCase();
+  const now = new Date();
+
+  const pricingCol = db.collection("pricingplans");
+  const matchedPlan = planId
+    ? await pricingCol.findOne({ id: String(planId).trim() })
+    : null;
+
+  const selectionDoc = {
+    email: normalizedEmail,
+    planId: String(planId || ""),
+    planName: matchedPlan?.name || String(planName || ""),
+    offerId: String(offerId || matchedPlan?.offerId || ""),
+    price:
+      price !== undefined && price !== null
+        ? Number(price)
+        : matchedPlan?.price !== undefined
+          ? Number(matchedPlan.price)
+          : null,
+    a: String(a || ""),
+    aff_sub3: String(aff_sub3 || ""),
+    clickedAt: now,
+  };
+
+  await Promise.all([
+    db.collection("selectedPlans").updateOne(
+      { email: normalizedEmail },
+      { $set: selectionDoc },
+      { upsert: true }
+    ),
+    db.collection("users").updateOne(
+      { email: normalizedEmail },
       {
         $set: {
-          lastSelectedPlan: {
-            planId: String(planId || ""),
-            planName: String(planName || ""),
-            offerId: String(offerId || ""),
-            price: price !== undefined && price !== null ? Number(price) : null,
-            a: String(a || ""),
-            aff_sub3: String(aff_sub3 || ""),
-            clickedAt: new Date(),
-          },
+          lastSelectedPlan: selectionDoc,
         },
       }
-    );
-
-  await recordNotification(getDb(), {
-    type: "plan_click",
-    title: "Plan Checkout Clicked",
-    message: `${req.user.name} (${req.user.email}) clicked ${planName || "a plan"}.`,
-    meta: {
-      email: req.user.email,
-      planName: String(planName || ""),
-      price: price !== undefined && price !== null ? Number(price) : null,
-    },
-  });
+    ),
+  ]);
 
   return res.json({ ok: true });
+}
+
+const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+
+async function forgotPassword(req, res) {
+  const normalizedEmail = String(req.body?.email || "").trim().toLowerCase();
+  if (!EMAIL_RE.test(normalizedEmail)) {
+    return res.status(400).json({ error: "Please enter a valid email address" });
+  }
+
+  const db = getDb();
+  const user = await db.collection("users").findOne({ email: normalizedEmail });
+
+  if (user && !user.isSuspended) {
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + RESET_TOKEN_TTL_MS);
+
+    await db.collection("password_resets").deleteMany({ email: normalizedEmail });
+    await db.collection("password_resets").insertOne({
+      email: normalizedEmail,
+      tokenHash,
+      createdAt: now,
+      expiresAt,
+    });
+
+    const { siteUrl } = await getBrandConfig();
+    const resetUrl = `${siteUrl}/auth/reset?token=${encodeURIComponent(rawToken)}`;
+
+    sendPasswordResetEmail(user, resetUrl).catch((err) => {
+      console.error("Brevo password reset email error:", err?.message || err);
+    });
+  }
+
+  return res.json({
+    ok: true,
+    message: "If an account exists for that email, a reset link has been sent.",
+  });
+}
+
+async function resetPassword(req, res) {
+  const rawToken = String(req.body?.token || "").trim();
+  const newPassword = String(req.body?.password || "");
+
+  if (!rawToken) {
+    return res.status(400).json({ error: "Reset token is required" });
+  }
+  if (newPassword.length < 6 || newPassword.length > 128) {
+    return res.status(400).json({ error: "Password must be 6–128 characters" });
+  }
+
+  const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+  const db = getDb();
+  const resetDoc = await db.collection("password_resets").findOneAndDelete({
+    tokenHash,
+    expiresAt: { $gt: new Date() },
+  });
+
+  if (!resetDoc) {
+    return res.status(400).json({ error: "Reset link is invalid or has expired." });
+  }
+
+  await Promise.all([
+    db.collection("users").updateOne(
+      { email: resetDoc.email },
+      {
+        $set: {
+          passwordHash: hashPassword(newPassword),
+          updatedAt: new Date(),
+        },
+      }
+    ),
+    db.collection("sessions").deleteMany({ email: resetDoc.email }),
+  ]);
+
+  return res.json({
+    ok: true,
+    message: "Password updated successfully. You can now sign in.",
+  });
+}
+
+async function updateProfile(req, res) {
+  const cleanName = String(req.body?.name || "").trim().slice(0, 80);
+  if (!cleanName) {
+    return res.status(400).json({ error: "Name cannot be empty" });
+  }
+
+  const db = getDb();
+  const updated = await db.collection("users").findOneAndUpdate(
+    { email: req.user.email },
+    { $set: { name: cleanName, updatedAt: new Date() } },
+    { returnDocument: "after", projection: { passwordHash: 0 } }
+  );
+  if (!updated) {
+    return res.status(404).json({ error: "User not found" });
+  }
+
+  return res.json({
+    ok: true,
+    user: {
+      id: String(updated._id),
+      email: updated.email,
+      name: updated.name,
+      role: updated.role || "user",
+      hasPass: isPassActive(updated),
+      isExpired: isPassExpired(updated),
+      isSuspended: Boolean(updated.isSuspended),
+      plan: updated.plan || "Free",
+      planExpiresAt: updated.planExpiresAt || null,
+    },
+  });
+}
+
+async function changePassword(req, res) {
+  const currentPassword = String(req.body?.currentPassword || "");
+  const newPassword = String(req.body?.newPassword || "");
+
+  if (!currentPassword) {
+    return res.status(400).json({ error: "Current password is required" });
+  }
+  if (newPassword.length < 6 || newPassword.length > 128) {
+    return res.status(400).json({ error: "New password must be 6–128 characters" });
+  }
+
+  const db = getDb();
+  const user = await db.collection("users").findOne({ email: req.user.email });
+  if (!user || !verifyPassword(currentPassword, user.passwordHash)) {
+    return res.status(401).json({ error: "Current password is incorrect" });
+  }
+
+  await db.collection("users").updateOne(
+    { _id: user._id },
+    {
+      $set: {
+        passwordHash: hashPassword(newPassword),
+        updatedAt: new Date(),
+      },
+    }
+  );
+
+  return res.json({ ok: true, message: "Password updated successfully." });
 }
 
 module.exports = {
@@ -183,4 +353,8 @@ module.exports = {
   register,
   logout,
   recordPlanClick,
+  forgotPassword,
+  resetPassword,
+  updateProfile,
+  changePassword,
 };

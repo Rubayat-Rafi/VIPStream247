@@ -11,11 +11,15 @@ router.use((_req, res, next) => {
 });
 router.use(requireAuth, requireAdmin);
 
+router.get("/sports", adminController.listSportsForAdmin);
 router.post("/sports", adminController.createSport);
 router.put("/sports/:id", adminController.updateSport);
 router.delete("/sports/:id", adminController.deleteSport);
 
+router.get("/leagues", adminController.listLeaguesForAdmin);
 router.post("/leagues", adminController.createLeague);
+router.put("/leagues/:id", adminController.updateLeague);
+router.patch("/leagues/:id", adminController.updateLeague);
 router.delete("/leagues/:id", adminController.deleteLeague);
 
 // Specific match routes MUST come before /matches/:id

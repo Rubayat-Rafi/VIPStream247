@@ -2,6 +2,7 @@ const { ObjectId } = require("mongodb");
 const { getDb, hashPassword } = require("../db/mongo");
 const { fetchApiMatches } = require("../services/sportsdb");
 const { getLivePresence, recordNotification } = require("../services/presenceService");
+const { sendSubscriptionEmail } = require("../utils/sendSubscriptionEmail");
 const cache = require("../utils/cache");
 const {
   MAX_UPLOAD_BYTES,
@@ -54,9 +55,23 @@ function toObjectId(id) {
 }
 
 // Categories / Sports CRUD
+async function listSportsForAdmin(_req, res) {
+  const sports = await getDb()
+    .collection("sports")
+    .find({})
+    .sort({ order: 1, name: 1 })
+    .toArray();
+  return res.json({ sports });
+}
+
 async function createSport(req, res) {
-  const { name, slug, dbSport, icon, primary, order } = req.body || {};
+  const { name, slug, dbSport, icon, imageUrl, primary, isHidden, order } = req.body || {};
   if (!name) return res.status(400).json({ error: "Category name is required" });
+
+  const cleanImage = imageUrl ? String(imageUrl).trim() : "";
+  if (cleanImage && !isValidHttpUrl(cleanImage)) {
+    return res.status(400).json({ error: "Category image URL must be a valid http(s) URL" });
+  }
 
   const finalSlug = slug ? slugify(slug) : slugify(name);
   const col = getDb().collection("sports");
@@ -68,7 +83,9 @@ async function createSport(req, res) {
     slug: finalSlug,
     dbSport: (dbSport || name).trim(),
     icon: icon || "🏆",
+    imageUrl: cleanImage,
     primary: primary !== undefined ? Boolean(primary) : true,
+    isHidden: Boolean(isHidden),
     order: Number(order) || 99,
     createdAt: new Date(),
   };
@@ -82,13 +99,21 @@ async function updateSport(req, res) {
   const objId = toObjectId(req.params.id);
   if (!objId) return res.status(400).json({ error: "Invalid category ID" });
 
-  const { name, slug, dbSport, icon, primary, order } = req.body || {};
+  const { name, slug, dbSport, icon, imageUrl, primary, isHidden, order } = req.body || {};
   const updates = {};
   if (name !== undefined) updates.name = name.trim();
   if (slug !== undefined) updates.slug = slugify(slug);
   if (dbSport !== undefined) updates.dbSport = dbSport.trim();
   if (icon !== undefined) updates.icon = icon;
+  if (imageUrl !== undefined) {
+    const cleanImage = String(imageUrl || "").trim();
+    if (cleanImage && !isValidHttpUrl(cleanImage)) {
+      return res.status(400).json({ error: "Category image URL must be a valid http(s) URL" });
+    }
+    updates.imageUrl = cleanImage;
+  }
   if (primary !== undefined) updates.primary = Boolean(primary);
+  if (isHidden !== undefined) updates.isHidden = Boolean(isHidden);
   if (order !== undefined) updates.order = Number(order);
 
   const col = getDb().collection("sports");
@@ -118,10 +143,26 @@ async function deleteSport(req, res) {
 }
 
 // Leagues CRUD
+async function listLeaguesForAdmin(req, res) {
+  const sport = req.query.sport ? String(req.query.sport).trim() : "";
+  const query = sport && sport !== "all" ? { sport } : {};
+  const leagues = await getDb()
+    .collection("leagues")
+    .find(query)
+    .sort({ topRank: 1, name: 1 })
+    .toArray();
+  return res.json({ leagues });
+}
+
 async function createLeague(req, res) {
-  const { id, name, slug, sport, country, topRank, badge } = req.body || {};
+  const { id, name, slug, sport, country, topRank, badge, isHidden } = req.body || {};
   if (!name || !sport) {
     return res.status(400).json({ error: "League name and sport are required" });
+  }
+
+  const cleanBadge = badge ? String(badge).trim() : "";
+  if (cleanBadge && !isValidHttpUrl(cleanBadge)) {
+    return res.status(400).json({ error: "Badge URL must be a valid http(s) URL" });
   }
 
   const doc = {
@@ -131,7 +172,8 @@ async function createLeague(req, res) {
     name: name.trim(),
     country: (country || "International").trim(),
     ...(topRank ? { topRank: Number(topRank) } : {}),
-    badge: badge || "",
+    badge: cleanBadge,
+    isHidden: Boolean(isHidden),
     createdAt: new Date(),
   };
 
@@ -139,6 +181,56 @@ async function createLeague(req, res) {
   cache.invalidatePrefix("leagues:");
   cache.invalidatePrefix("search:");
   return res.status(201).json({ league: { ...doc, _id: result.insertedId } });
+}
+
+async function updateLeague(req, res) {
+  const objId = toObjectId(req.params.id);
+  if (!objId) return res.status(400).json({ error: "Invalid league ID" });
+
+  const { name, slug, sport, country, topRank, badge, isHidden } = req.body || {};
+  const updates = { updatedAt: new Date() };
+  const unset = {};
+
+  if (name !== undefined) {
+    const cleanName = String(name).trim();
+    if (!cleanName) return res.status(400).json({ error: "League name cannot be empty" });
+    updates.name = cleanName;
+  }
+  if (slug !== undefined) updates.slug = slugify(slug);
+  if (sport !== undefined) updates.sport = String(sport).trim();
+  if (country !== undefined) updates.country = String(country || "International").trim();
+  if (badge !== undefined) {
+    const cleanBadge = String(badge || "").trim();
+    if (cleanBadge && !isValidHttpUrl(cleanBadge)) {
+      return res.status(400).json({ error: "Badge URL must be a valid http(s) URL" });
+    }
+    updates.badge = cleanBadge;
+  }
+  if (isHidden !== undefined) updates.isHidden = Boolean(isHidden);
+  if (topRank !== undefined) {
+    if (topRank === "" || topRank === null) {
+      unset.topRank = "";
+    } else {
+      const rankNum = Number(topRank);
+      if (Number.isFinite(rankNum) && rankNum > 0) {
+        updates.topRank = rankNum;
+      } else {
+        unset.topRank = "";
+      }
+    }
+  }
+
+  const updateOp = { $set: updates };
+  if (Object.keys(unset).length > 0) updateOp.$unset = unset;
+
+  const result = await getDb()
+    .collection("leagues")
+    .findOneAndUpdate({ _id: objId }, updateOp, { returnDocument: "after" });
+  if (!result) return res.status(404).json({ error: "League not found" });
+
+  cache.invalidatePrefix("leagues:");
+  cache.invalidatePrefix("search:");
+  return res.json({ league: result });
 }
 
 async function deleteLeague(req, res) {
@@ -242,7 +334,6 @@ async function importMatches(req, res) {
 
   const db = getDb();
   const matchesCol = db.collection("matches");
-  const streamsCol = db.collection("custom_streams");
   const now = new Date();
   let importedCount = 0;
   let mirroredLogosCount = 0;
@@ -404,21 +495,6 @@ async function createCustomMatch(req, res) {
 
   const result = await db.collection("matches").insertOne(doc);
 
-  if (normalizedSources.length > 0) {
-    await db.collection("custom_streams").updateOne(
-      { matchSlug: slug },
-      {
-        $set: {
-          matchSlug: slug,
-          sources: normalizedSources,
-          embedUrl: normalizedSources[0].url,
-          updatedAt: now,
-        },
-      },
-      { upsert: true }
-    );
-  }
-
   cache.invalidatePrefix("events:");
   cache.invalidatePrefix("search:");
 
@@ -476,25 +552,6 @@ async function updateMatch(req, res) {
 
   if (!result) return res.status(404).json({ error: "Match not found" });
 
-  if (Array.isArray(body.sources)) {
-    if (updates.sources.length > 0) {
-      await db.collection("custom_streams").updateOne(
-        { matchSlug: result.slug },
-        {
-          $set: {
-            matchSlug: result.slug,
-            sources: updates.sources,
-            embedUrl: updates.embedUrl,
-            updatedAt: new Date(),
-          },
-        },
-        { upsert: true }
-      );
-    } else {
-      await db.collection("custom_streams").deleteOne({ matchSlug: result.slug });
-    }
-  }
-
   cache.invalidatePrefix("events:");
   cache.invalidatePrefix("search:");
 
@@ -527,7 +584,10 @@ async function cleanupUnusedMatchCdnImages(deletedMatch, db) {
         { projection: { _id: 1 } }
       ),
       db.collection("leagues").findOne({ badge: url }, { projection: { _id: 1 } }),
-      db.collection("site_settings").findOne({ _id: "default", logoUrl: url }, { projection: { _id: 1 } }),
+      db.collection("site_settings").findOne(
+        { _id: "default", $or: [{ logoUrl: url }, { lightLogoUrl: url }] },
+        { projection: { _id: 1 } }
+      ),
     ]);
 
     if (inOtherMatch || inLeague || inSettings) continue;
@@ -547,28 +607,35 @@ async function deleteMatch(req, res) {
   const deleted = await db.collection("matches").findOneAndDelete({ _id: objId });
   if (!deleted) return res.status(404).json({ error: "Match not found" });
 
-  const [, deletedImagesCount] = await Promise.all([
-    db.collection("custom_streams").deleteOne({ matchSlug: deleted.slug }),
-    cleanupUnusedMatchCdnImages(deleted, db),
-  ]);
+  const deletedImagesCount = await cleanupUnusedMatchCdnImages(deleted, db);
 
   cache.invalidatePrefix("events:");
   cache.invalidatePrefix("search:");
   return res.json({ ok: true, deletedImagesCount });
 }
 
-// Custom Streams CRUD
+// Match Streams CRUD (stored directly on matches)
 async function listStreams(_req, res) {
-  const streams = await getDb()
-    .collection("custom_streams")
-    .find({})
+  const matches = await getDb()
+    .collection("matches")
+    .find({ "sources.0": { $exists: true } })
     .sort({ updatedAt: -1 })
     .toArray();
+  const streams = matches.map((m) => ({
+    _id: m._id,
+    matchId: m._id,
+    matchSlug: m.slug,
+    strEvent: m.strEvent,
+    sources: m.sources || [],
+    embedUrl: m.embedUrl || m.sources?.[0]?.url || "",
+    durationHours: m.durationHours ?? null,
+    updatedAt: m.updatedAt || m.createdAt,
+  }));
   return res.json({ streams });
 }
 
 async function upsertStream(req, res) {
-  const { matchSlug, matchId, originalSlug, embedUrl, sources, durationHours } = req.body || {};
+  const { matchSlug, matchId, embedUrl, sources, durationHours } = req.body || {};
   const slug = slugify(matchSlug);
   if (!slug) {
     return res.status(400).json({ error: "A valid matchSlug is required" });
@@ -581,7 +648,6 @@ async function upsertStream(req, res) {
 
   const db = getDb();
   const matchesCol = db.collection("matches");
-  const streamsCol = db.collection("custom_streams");
   const now = new Date();
   const objId = matchId ? toObjectId(matchId) : null;
 
@@ -612,27 +678,15 @@ async function upsertStream(req, res) {
     }
   }
 
-  const ops = [
-    streamsCol.updateOne(
-      { matchSlug: slug },
-      {
-        $set: {
-          matchSlug: slug,
-          sources: normalizedSources,
-          embedUrl: normalizedSources[0].url,
-          updatedAt: now,
-        },
-      },
-      { upsert: true }
-    ),
-    matchesCol.updateOne(objId ? { _id: objId } : { slug }, { $set: matchSet }),
-  ];
-
-  if (originalSlug && originalSlug !== slug) {
-    ops.push(streamsCol.deleteOne({ matchSlug: originalSlug }));
+  const updateRes = await matchesCol.updateOne(
+    objId ? { _id: objId } : { slug },
+    { $set: matchSet }
+  );
+  if (updateRes.matchedCount === 0) {
+    return res.status(404).json({
+      error: "Match not found. Please pick an existing match from the dropdown.",
+    });
   }
-
-  await Promise.all(ops);
 
   cache.invalidatePrefix("events:");
   cache.invalidatePrefix("search:");
@@ -644,14 +698,12 @@ async function deleteStream(req, res) {
   const objId = toObjectId(req.params.id);
   if (!objId) return res.status(400).json({ error: "Invalid stream ID" });
 
-  const db = getDb();
-  const deleted = await db.collection("custom_streams").findOneAndDelete({ _id: objId });
-  if (deleted?.matchSlug) {
-    await db.collection("matches").updateOne(
-      { slug: deleted.matchSlug },
+  await getDb()
+    .collection("matches")
+    .updateOne(
+      { _id: objId },
       { $set: { sources: [], embedUrl: "", updatedAt: new Date() } }
     );
-  }
   cache.invalidatePrefix("events:");
   cache.invalidatePrefix("search:");
   return res.json({ ok: true });
@@ -674,13 +726,100 @@ function resolvePlanExpiry({ hasPass, durationDays, planExpiresAt, existing }) {
 }
 
 // Users & Passes management
-async function listUsers(_req, res) {
-  const users = await getDb()
-    .collection("users")
-    .find({}, { projection: { passwordHash: 0 } })
-    .sort({ createdAt: -1 })
-    .toArray();
-  return res.json({ users });
+async function listUsers(req, res) {
+  const usersCol = getDb().collection("users");
+  const now = new Date();
+
+  const q = String(req.query.q || "").trim();
+  const status = String(req.query.status || "all").trim().toLowerCase();
+  const role = String(req.query.role || "all").trim().toLowerCase();
+  const parsedPage = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const parsedLimit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+
+  const andConditions = [];
+
+  if (q) {
+    const regex = new RegExp(escapeRegex(q), "i");
+    andConditions.push({
+      $or: [{ name: regex }, { email: regex }, { plan: regex }, { role: regex }],
+    });
+  }
+
+  if (role === "admin" || role === "user") {
+    andConditions.push({ role });
+  }
+
+  if (status === "active") {
+    andConditions.push({
+      isSuspended: { $ne: true },
+      hasPass: true,
+      $or: [{ planExpiresAt: null }, { planExpiresAt: { $gt: now } }],
+    });
+  } else if (status === "expired") {
+    andConditions.push({
+      isSuspended: { $ne: true },
+      planExpiresAt: { $lte: now },
+    });
+  } else if (status === "free") {
+    andConditions.push({
+      isSuspended: { $ne: true },
+      hasPass: { $ne: true },
+      $or: [{ planExpiresAt: null }, { planExpiresAt: { $exists: false } }],
+    });
+  } else if (status === "suspended") {
+    andConditions.push({ isSuspended: true });
+  } else if (status === "admins") {
+    andConditions.push({ role: "admin" });
+  }
+
+  const filter = andConditions.length > 0 ? { $and: andConditions } : {};
+
+  const [
+    total,
+    users,
+    allTotal,
+    activeCount,
+    expiredCount,
+    suspendedCount,
+    adminsCount,
+  ] = await Promise.all([
+    usersCol.countDocuments(filter),
+    usersCol
+      .find(filter, { projection: { passwordHash: 0 } })
+      .sort({ createdAt: -1 })
+      .skip((parsedPage - 1) * parsedLimit)
+      .limit(parsedLimit)
+      .toArray(),
+    usersCol.countDocuments({}),
+    usersCol.countDocuments({
+      isSuspended: { $ne: true },
+      hasPass: true,
+      $or: [{ planExpiresAt: null }, { planExpiresAt: { $gt: now } }],
+    }),
+    usersCol.countDocuments({
+      isSuspended: { $ne: true },
+      planExpiresAt: { $lte: now },
+    }),
+    usersCol.countDocuments({ isSuspended: true }),
+    usersCol.countDocuments({ role: "admin" }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / parsedLimit));
+
+  return res.json({
+    users,
+    total,
+    page: parsedPage,
+    limit: parsedLimit,
+    totalPages,
+    stats: {
+      total: allTotal,
+      active: activeCount,
+      expired: expiredCount,
+      suspended: suspendedCount,
+      admins: adminsCount,
+    },
+  });
 }
 
 async function createUserByAdmin(req, res) {
@@ -811,6 +950,7 @@ async function updateUserAccess(req, res) {
         planExpiresAt,
         existing,
       });
+      updates.notifiedDaysLeft = [];
     }
   } else if (hasPass === false) {
     updates.planExpiresAt = null;
@@ -886,6 +1026,7 @@ async function grantSubscriptionByEmail(req, res) {
         hasPass: true,
         plan: String(plan || "1 Month Pass").trim(),
         planExpiresAt: finalExpiry,
+        notifiedDaysLeft: [],
         updatedAt: new Date(),
       },
     },
@@ -899,6 +1040,30 @@ async function grantSubscriptionByEmail(req, res) {
     meta: { email: normalizedEmail, plan: result.plan },
   });
 
+  const matchedPlan = await getDb()
+    .collection("pricingplans")
+    .findOne({ name: result.plan });
+  const effectiveDuration =
+    Number(durationDays) ||
+    Number(matchedPlan?.durationDays) ||
+    (finalExpiry
+      ? Math.max(1, Math.round((new Date(finalExpiry).getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
+      : 30);
+
+  sendSubscriptionEmail(
+    result,
+    {
+      name: result.plan,
+      duration: effectiveDuration,
+      offerPrice: matchedPlan?.offerPrice ?? matchedPlan?.price ?? 0,
+      regularPrice: matchedPlan?.originalPrice ?? matchedPlan?.regularPrice ?? null,
+      deviceLimit: matchedPlan?.deviceLimit ?? 1,
+    },
+    finalExpiry
+  ).catch((err) => {
+    console.error("Brevo admin grant subscription email error:", err?.message || err);
+  });
+
   return res.json({ user: result });
 }
 
@@ -908,6 +1073,7 @@ async function updateSiteSettings(req, res) {
     brand,
     tagline,
     logoUrl,
+    lightLogoUrl,
     showBrandText,
     pricingPlans,
     affiliateConfig,
@@ -920,9 +1086,16 @@ async function updateSiteSettings(req, res) {
   if (logoUrl !== undefined) {
     const cleanLogo = String(logoUrl).trim();
     if (cleanLogo && !isValidHttpUrl(cleanLogo)) {
-      return res.status(400).json({ error: "Logo URL must be a valid http(s) URL" });
+      return res.status(400).json({ error: "Dark mode logo URL must be a valid http(s) URL" });
     }
     updates.logoUrl = cleanLogo;
+  }
+  if (lightLogoUrl !== undefined) {
+    const cleanLightLogo = String(lightLogoUrl).trim();
+    if (cleanLightLogo && !isValidHttpUrl(cleanLightLogo)) {
+      return res.status(400).json({ error: "Light mode logo URL must be a valid http(s) URL" });
+    }
+    updates.lightLogoUrl = cleanLightLogo;
   }
   if (showBrandText !== undefined) updates.showBrandText = Boolean(showBrandText);
   if (Array.isArray(pricingPlans)) updates.pricingPlans = pricingPlans;
@@ -948,7 +1121,26 @@ async function updateSiteSettings(req, res) {
       : 3;
   }
 
-  const result = await getDb()
+  const db = getDb();
+  if (Array.isArray(pricingPlans)) {
+    const pricingCol = db.collection("pricingplans");
+    await pricingCol.deleteMany({});
+    if (pricingPlans.length > 0) {
+      const now = new Date();
+      await pricingCol.insertMany(
+        pricingPlans.map((p, idx) => {
+          const { _id, ...rest } = p || {};
+          return {
+            ...rest,
+            order: idx,
+            updatedAt: now,
+          };
+        })
+      );
+    }
+  }
+
+  const result = await db
     .collection("site_settings")
     .findOneAndUpdate(
       { _id: "default" },
@@ -1142,17 +1334,25 @@ async function getLiveOverview(_req, res) {
   });
 }
 
+const ALLOWED_NOTIFICATION_TYPES = ["register", "subscribed"];
+
 async function listNotifications(_req, res) {
   const col = getDb().collection("notifications");
+  const filter = { type: { $in: ALLOWED_NOTIFICATION_TYPES } };
   const [notifications, unreadCount] = await Promise.all([
-    col.find({}).sort({ createdAt: -1 }).limit(50).toArray(),
-    col.countDocuments({ read: false }),
+    col.find(filter).sort({ createdAt: -1 }).limit(50).toArray(),
+    col.countDocuments({ ...filter, read: false }),
   ]);
   return res.json({ unreadCount, notifications });
 }
 
 async function markAllNotificationsRead(_req, res) {
-  await getDb().collection("notifications").updateMany({ read: false }, { $set: { read: true } });
+  await getDb()
+    .collection("notifications")
+    .updateMany(
+      { type: { $in: ALLOWED_NOTIFICATION_TYPES }, read: false },
+      { $set: { read: true } }
+    );
   return res.json({ ok: true });
 }
 
@@ -1234,10 +1434,13 @@ async function deleteChannel(req, res) {
 }
 
 module.exports = {
+  listSportsForAdmin,
   createSport,
   updateSport,
   deleteSport,
+  listLeaguesForAdmin,
   createLeague,
+  updateLeague,
   deleteLeague,
   fetchApiMatchesForAdmin,
   listDbMatches,

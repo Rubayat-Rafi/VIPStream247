@@ -19,6 +19,8 @@ const presenceLimiter = createRateLimiter({
 
 router.get("/health", publicLimiter, siteController.health);
 router.get("/site-settings", publicLimiter, siteController.siteSettings);
+router.get("/channels", publicLimiter, siteController.listPublicChannels);
+router.get("/channels/:id", publicLimiter, optionalAuth, siteController.getPublicChannelDetail);
 router.post("/presence/ping", presenceLimiter, optionalAuth, siteController.presencePing);
 
 module.exports = router;

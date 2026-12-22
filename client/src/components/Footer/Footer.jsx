@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import Container from "../container/Container";
+import { useApp } from "../../context/AppContext";
 import { useSiteSettings } from "../../hooks/useSiteSettings";
 
 const FOOTER_LINKS = [
@@ -45,15 +46,18 @@ function FooterBrand({ logoUrl, brand, showBrandText, tagline }) {
 }
 
 const Footer = () => {
-  const { brand, tagline, logoUrl, showBrandText } = useSiteSettings();
+  const { theme } = useApp();
+  const { brand, tagline, logoUrl, lightLogoUrl, showBrandText } = useSiteSettings();
+  const activeLogoUrl =
+    theme === "light" ? lightLogoUrl || logoUrl : logoUrl || lightLogoUrl;
 
   return (
     <footer className="border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#090d14] mt-16">
       <Container>
         <div className="flex flex-col gap-6 py-8 md:flex-row md:items-center md:justify-between">
           <FooterBrand
-            key={logoUrl}
-            logoUrl={logoUrl}
+            key={activeLogoUrl}
+            logoUrl={activeLogoUrl}
             brand={brand}
             showBrandText={showBrandText}
             tagline={tagline}

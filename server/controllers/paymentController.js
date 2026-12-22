@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const { getDb } = require("../db/mongo");
 const cache = require("../utils/cache");
 const { recordNotification } = require("../services/presenceService");
+const { sendSubscriptionEmail } = require("../utils/sendSubscriptionEmail");
 
 function secretsEqual(a, b) {
   const hashA = crypto.createHash("sha256").update(String(a)).digest();
@@ -84,6 +85,9 @@ async function offerWebhook(req, res) {
 
     const db = getDb();
     const users = db.collection("users");
+    const pricingPlan = db.collection("pricingplans");
+    const selectedPlans = db.collection("selectedPlans");
+
     const user = await users.findOne({ email: normalizedEmail });
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
@@ -103,11 +107,20 @@ async function offerWebhook(req, res) {
       });
     }
 
-    const settings = await db.collection("site_settings").findOne({ _id: "default" });
-    const plans = Array.isArray(settings?.pricingPlans) ? settings.pricingPlans : [];
+    const [selection, pricingDocs, settings] = await Promise.all([
+      selectedPlans.findOne({ email: normalizedEmail }),
+      pricingPlan.find({}).sort({ order: 1, _id: 1 }).toArray(),
+      db.collection("site_settings").findOne({ _id: "default" }),
+    ]);
+    const plans =
+      pricingDocs.length > 0
+        ? pricingDocs
+        : Array.isArray(settings?.pricingPlans)
+          ? settings.pricingPlans
+          : [];
 
     const matchedPlan = resolvePlanFromCatalog(plans, {
-      lastSelectedPlan: user.lastSelectedPlan,
+      lastSelectedPlan: selection || user.lastSelectedPlan,
       plan,
       offerId,
       amount,
@@ -153,6 +166,7 @@ async function offerWebhook(req, res) {
         hasPass: true,
         plan: matchedPlan.name,
         planExpiresAt: newExpiresAt,
+        notifiedDaysLeft: [],
         updatedAt: now,
       },
       $push: { revenues: newRevenue },
@@ -171,6 +185,22 @@ async function offerWebhook(req, res) {
         message: "Failed to update subscription",
       });
     }
+
+    if (selection) {
+      await selectedPlans.deleteOne({ email: normalizedEmail }).catch(() => {});
+    }
+
+    sendSubscriptionEmail(
+      user,
+      {
+        ...matchedPlan,
+        offerPrice: finalAmount,
+        duration: durationDays,
+      },
+      newExpiresAt
+    ).catch((err) => {
+      console.error("Brevo subscription email error:", err?.message || err);
+    });
 
     const isRenewal =
       Boolean(Array.isArray(user.revenues) && user.revenues.length > 0) ||

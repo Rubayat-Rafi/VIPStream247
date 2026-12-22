@@ -19,8 +19,12 @@ router.use((_req, res, next) => {
 });
 
 router.get("/me", requireAuth, authController.me);
+router.patch("/auth/profile", requireAuth, authController.updateProfile);
+router.patch("/auth/password", requireAuth, authController.changePassword);
 router.post("/auth/login", authAttemptLimiter, authController.login);
 router.post("/auth/register", authAttemptLimiter, authController.register);
+router.post("/auth/forgot-password", authAttemptLimiter, authController.forgotPassword);
+router.post("/auth/reset-password", authAttemptLimiter, authController.resetPassword);
 router.post("/auth/logout", authController.logout);
 router.post("/pass/plan-click", requireAuth, authController.recordPlanClick);
 

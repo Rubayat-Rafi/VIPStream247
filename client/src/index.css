@@ -27,6 +27,8 @@
 
   html {
     font-size: 15px;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
   }
 
   @media (min-width: 640px) {
@@ -40,12 +42,14 @@
     color: var(--text-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
 }
 
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 .no-scrollbar::-webkit-scrollbar {

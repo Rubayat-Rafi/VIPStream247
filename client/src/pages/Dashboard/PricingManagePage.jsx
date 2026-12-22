@@ -37,7 +37,7 @@ const PricingManagePage = () => {
   const [affiliateDraft, setAffiliateDraft] = useState(null);
   const [message, setMessage] = useState({ type: "success", text: "" });
 
-  const { data: settings } = useQuery({
+  const { data: settings, isLoading: isLoadingSettings } = useQuery({
     queryKey: ["site-settings"],
     queryFn: async () => (await axiosPublic.get("/site-settings")).data,
   });
@@ -190,6 +190,16 @@ const PricingManagePage = () => {
     affiliateForm,
     affiliateForm.defaultAffiliateA || "DEMO_A"
   );
+
+  const rawApiBase = (
+    import.meta.env.VITE_API_BASE_URL ||
+    import.meta.env.VITE_API_URL ||
+    ""
+  ).trim();
+  const backendApiBase = /^https?:\/\//i.test(rawApiBase)
+    ? rawApiBase
+    : "https://vipstream247-production.up.railway.app/api";
+  const webhookUrl = `${backendApiBase.replace(/\/$/, "")}/payment/offer-webhook`;
 
   return (
     <div className="space-y-6">
@@ -477,7 +487,23 @@ const PricingManagePage = () => {
             Active Pricing Plans ({plans.length})
           </div>
           <div className="divide-y divide-slate-200 dark:divide-white/[0.06]">
-            {plans.map((p) => (
+            {isLoadingSettings
+              ? [1, 2, 3].map((n) => (
+                  <div
+                    key={n}
+                    className="flex items-center justify-between gap-3 px-5 py-4 animate-pulse"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="h-4 w-40 rounded bg-slate-200 dark:bg-white/10" />
+                      <div className="h-3 w-28 rounded bg-slate-200 dark:bg-white/10" />
+                    </div>
+                    <div className="flex gap-2">
+                      <div className="h-6 w-12 rounded-full bg-slate-200 dark:bg-white/10" />
+                      <div className="h-6 w-14 rounded-full bg-slate-200 dark:bg-white/10" />
+                    </div>
+                  </div>
+                ))
+              : plans.map((p) => (
               <div
                 key={p.id}
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs"
@@ -549,9 +575,7 @@ const PricingManagePage = () => {
           <button
             type="button"
             onClick={() => {
-              const apiBase = import.meta.env.VITE_API_URL || `${window.location.origin}/api`;
-              const url = `${apiBase.replace(/\/$/, "")}/payment/offer-webhook`;
-              navigator.clipboard?.writeText(url);
+              navigator.clipboard?.writeText(webhookUrl);
             }}
             className="rounded-full border border-[#16c75a]/50 px-3.5 py-1.5 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/10 cursor-pointer"
           >
@@ -560,11 +584,7 @@ const PricingManagePage = () => {
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 font-mono text-[11px] text-slate-800 dark:text-[#16c75a] break-all">
-          POST{" "}
-          {`${(import.meta.env.VITE_API_URL || `${window.location.origin}/api`).replace(
-            /\/$/,
-            ""
-          )}/payment/offer-webhook`}
+          POST {webhookUrl}
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-300 overflow-x-auto">
@@ -572,7 +592,7 @@ const PricingManagePage = () => {
         </div>
 
         <p className="text-[11px] text-slate-400">
-          Matches the plan the user clicked (<code className="text-slate-300">lastSelectedPlan</code>
+          Matches the plan the user clicked (<code className="text-slate-300">selectedPlans</code>
           ), stacks remaining days on early renewals, ignores duplicate{" "}
           <code className="text-slate-300">transactionId</code> calls, logs revenue, and fires a
           dashboard notification. Optional secret header:{" "}

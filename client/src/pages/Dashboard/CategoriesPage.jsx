@@ -1,43 +1,164 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAxiosPublic } from "../../hooks/useAxiosPublic";
 import { useAxiosSecure } from "../../hooks/useAxiosSecure";
 
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
 const CategoriesPage = () => {
-  const axiosPublic = useAxiosPublic();
   const axiosSecure = useAxiosSecure();
   const queryClient = useQueryClient();
+  const fileInputRef = useRef(null);
 
+  const [editingId, setEditingId] = useState(null);
   const [catName, setCatName] = useState("");
   const [catSlug, setCatSlug] = useState("");
   const [catDbSport, setCatDbSport] = useState("");
   const [catIcon, setCatIcon] = useState("🏆");
+  const [catImageUrl, setCatImageUrl] = useState("");
   const [catPrimary, setCatPrimary] = useState(true);
+  const [catHidden, setCatHidden] = useState(false);
+  const [catSearch, setCatSearch] = useState("");
+  const [catFilter, setCatFilter] = useState("all");
+  const [feedback, setFeedback] = useState({ type: "", text: "" });
 
-  const { data: sports = [] } = useQuery({
-    queryKey: ["sports"],
-    queryFn: async () => (await axiosPublic.get("/sports")).data?.sports || [],
+  const showNotice = (type, text) => {
+    setFeedback({ type, text });
+    setTimeout(() => setFeedback({ type: "", text: "" }), 3500);
+  };
+
+  const resetForm = () => {
+    setEditingId(null);
+    setCatName("");
+    setCatSlug("");
+    setCatDbSport("");
+    setCatIcon("🏆");
+    setCatImageUrl("");
+    setCatPrimary(true);
+    setCatHidden(false);
+  };
+
+  const { data: sports = [], isLoading: isLoadingSports } = useQuery({
+    queryKey: ["admin-sports"],
+    queryFn: async () => (await axiosSecure.get("/admin/sports")).data?.sports || [],
   });
+
+  const invalidateSports = () => {
+    queryClient.invalidateQueries({ queryKey: ["admin-sports"] });
+    queryClient.invalidateQueries({ queryKey: ["sports"] });
+  };
+
+  const uploadImageMutation = useMutation({
+    mutationFn: (payload) => axiosSecure.post("/admin/upload-image", payload),
+    onSuccess: (res) => {
+      const url = res?.data?.url || "";
+      if (url) {
+        setCatImageUrl(url);
+        showNotice("success", "Category image uploaded to CDN!");
+      }
+    },
+    onError: (err) => {
+      showNotice("error", err?.response?.data?.error || "Failed to upload image to CDN.");
+    },
+    onSettled: () => {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    },
+  });
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      showNotice("error", "Image must be 5 MB or smaller.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        uploadImageMutation.mutate({ dataUrl: reader.result, fileName: file.name });
+      }
+    };
+    reader.onerror = () => showNotice("error", "Failed to read the selected image file.");
+    reader.readAsDataURL(file);
+  };
 
   const createMutation = useMutation({
     mutationFn: (payload) => axiosSecure.post("/admin/sports", payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sports"] });
-      setCatName("");
-      setCatSlug("");
-      setCatDbSport("");
-      setCatIcon("🏆");
+      invalidateSports();
+      resetForm();
+      showNotice("success", "Category created!");
     },
+    onError: (err) => showNotice("error", err?.response?.data?.error || "Failed to create category."),
   });
 
-  const togglePrimaryMutation = useMutation({
-    mutationFn: ({ id, primary }) => axiosSecure.put(`/admin/sports/${id}`, { primary }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sports"] }),
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }) => axiosSecure.put(`/admin/sports/${id}`, payload),
+    onSuccess: () => {
+      invalidateSports();
+      resetForm();
+      showNotice("success", "Category updated!");
+    },
+    onError: (err) => showNotice("error", err?.response?.data?.error || "Failed to update category."),
+  });
+
+  const toggleFieldMutation = useMutation({
+    mutationFn: ({ id, updates }) => axiosSecure.put(`/admin/sports/${id}`, updates),
+    onSuccess: () => invalidateSports(),
+    onError: (err) => showNotice("error", err?.response?.data?.error || "Failed to update category."),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => axiosSecure.delete(`/admin/sports/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sports"] }),
+    onSuccess: () => {
+      invalidateSports();
+      if (editingId) resetForm();
+      showNotice("success", "Category deleted.");
+    },
+    onError: (err) => showNotice("error", err?.response?.data?.error || "Failed to delete category."),
+  });
+
+  const handleEdit = (s) => {
+    setEditingId(s._id);
+    setCatName(s.name || "");
+    setCatSlug(s.slug || "");
+    setCatDbSport(s.dbSport || "");
+    setCatIcon(s.icon || "🏆");
+    setCatImageUrl(s.imageUrl || "");
+    setCatPrimary(s.primary !== false);
+    setCatHidden(Boolean(s.isHidden));
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const payload = {
+      name: catName,
+      slug: catSlug || undefined,
+      dbSport: catDbSport || catName,
+      icon: catIcon,
+      imageUrl: catImageUrl,
+      primary: catPrimary,
+      isHidden: catHidden,
+    };
+    if (editingId) {
+      updateMutation.mutate({ id: editingId, payload });
+    } else {
+      createMutation.mutate(payload);
+    }
+  };
+
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+
+  const filteredSports = sports.filter((s) => {
+    if (catFilter === "primary" && s.primary === false) return false;
+    if (catFilter === "more" && s.primary !== false) return false;
+    if (catFilter === "hidden" && !s.isHidden) return false;
+    if (catFilter === "visible" && s.isHidden) return false;
+    const q = catSearch.trim().toLowerCase();
+    if (!q) return true;
+    return [s.name, s.slug, s.dbSport]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q));
   });
 
   return (
@@ -45,25 +166,42 @@ const CategoriesPage = () => {
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Categories (Sports)</h1>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Create and organize sports categories shown in the Navbar and More dropdown.
+          Create, edit, hide/show sports categories and upload category images to your CDN.
         </p>
       </div>
 
+      {feedback.text && (
+        <div
+          className={`rounded-xl border px-4 py-2.5 text-xs ${
+            feedback.type === "error"
+              ? "border-red-500/30 bg-red-500/10 text-red-400"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            createMutation.mutate({
-              name: catName,
-              slug: catSlug || undefined,
-              dbSport: catDbSport || catName,
-              icon: catIcon,
-              primary: catPrimary,
-            });
-          }}
+          onSubmit={handleSubmit}
           className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 h-fit"
         >
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">Create Category</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              {editingId ? "Edit Category" : "Create Category"}
+            </h2>
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="text-xs text-slate-400 hover:text-white cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+
           <div className="space-y-3 text-xs">
             <div>
               <label className="block text-slate-500 mb-1">Display Name *</label>
@@ -93,7 +231,44 @@ const CategoriesPage = () => {
                 className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-slate-500">Category Image URL (CDN)</label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={uploadImageMutation.isPending}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="rounded-full bg-[#16c75a]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 disabled:opacity-60 cursor-pointer"
+                >
+                  {uploadImageMutation.isPending ? "Uploading..." : "Upload to CDN"}
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                {catImageUrl && (
+                  <img
+                    src={catImageUrl}
+                    alt="Category preview"
+                    className="h-8 w-8 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] object-contain p-0.5 shrink-0"
+                  />
+                )}
+                <input
+                  value={catImageUrl}
+                  onChange={(e) => setCatImageUrl(e.target.value)}
+                  placeholder="https://... (overrides emoji)"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="block text-slate-500 mb-1">Icon (Emoji)</label>
                 <input
@@ -110,7 +285,18 @@ const CategoriesPage = () => {
                     onChange={(e) => setCatPrimary(e.target.checked)}
                     className="accent-[#16c75a]"
                   />
-                  Primary Navbar
+                  Primary
+                </label>
+              </div>
+              <div className="flex items-end pb-2">
+                <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={catHidden}
+                    onChange={(e) => setCatHidden(e.target.checked)}
+                    className="accent-[#16c75a]"
+                  />
+                  Hidden
                 </label>
               </div>
             </div>
@@ -118,33 +304,103 @@ const CategoriesPage = () => {
 
           <button
             type="submit"
-            disabled={createMutation.isPending}
+            disabled={isSaving}
             className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
           >
-            {createMutation.isPending ? "Creating..." : "Add Category"}
+            {isSaving ? "Saving..." : editingId ? "Update Category" : "Add Category"}
           </button>
         </form>
 
         <div className="xl:col-span-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
-          <div className="border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
-            All Categories ({sports.length})
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
+            <span>All Categories ({filteredSports.length})</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={catSearch}
+                onChange={(e) => setCatSearch(e.target.value)}
+                placeholder="Search categories..."
+                className="w-44 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-normal text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              />
+              <select
+                value={catFilter}
+                onChange={(e) => setCatFilter(e.target.value)}
+                className="rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-xs font-medium text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              >
+                <option value="all">All</option>
+                <option value="primary">Primary Navbar</option>
+                <option value="more">In More</option>
+                <option value="visible">Visible</option>
+                <option value="hidden">Hidden</option>
+              </select>
+            </div>
           </div>
           <div className="divide-y divide-slate-200 dark:divide-white/[0.06]">
-            {sports.map((s) => (
-              <div key={s._id || s.slug} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
+            {isLoadingSports
+              ? [1, 2, 3, 4, 5].map((n) => (
+                  <div
+                    key={n}
+                    className="flex items-center justify-between gap-3 px-5 py-3.5 animate-pulse"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="h-6 w-6 rounded bg-slate-200 dark:bg-white/10" />
+                      <div className="space-y-1.5">
+                        <div className="h-3.5 w-28 rounded bg-slate-200 dark:bg-white/10" />
+                        <div className="h-2.5 w-40 rounded bg-slate-200 dark:bg-white/10" />
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <div className="h-6 w-14 rounded-full bg-slate-200 dark:bg-white/10" />
+                      <div className="h-6 w-12 rounded-full bg-slate-200 dark:bg-white/10" />
+                    </div>
+                  </div>
+                ))
+              : filteredSports.length === 0 ? (
+                  <p className="p-6 text-xs text-slate-400">
+                    No categories match your current search or filter.
+                  </p>
+                ) : (
+                  filteredSports.map((s) => (
+              <div
+                key={s._id || s.slug}
+                className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs ${
+                  s.isHidden ? "opacity-60" : ""
+                }`}
+              >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-lg">{s.icon || "🏆"}</span>
+                  {s.imageUrl ? (
+                    <img
+                      src={s.imageUrl}
+                      alt={s.name}
+                      className="h-6 w-6 rounded object-contain shrink-0"
+                    />
+                  ) : (
+                    <span className="text-lg">{s.icon || "🏆"}</span>
+                  )}
                   <div className="min-w-0">
-                    <div className="font-semibold text-slate-900 dark:text-white truncate">{s.name}</div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-slate-900 dark:text-white truncate">
+                        {s.name}
+                      </span>
+                      {s.isHidden && (
+                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-400">
+                          Hidden
+                        </span>
+                      )}
+                    </div>
                     <div className="text-[11px] text-slate-400">
                       /cate/{s.slug} · API: {s.dbSport}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => togglePrimaryMutation.mutate({ id: s._id, primary: !s.primary })}
+                    onClick={() =>
+                      toggleFieldMutation.mutate({
+                        id: s._id,
+                        updates: { primary: s.primary === false },
+                      })
+                    }
                     className={`rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
                       s.primary !== false
                         ? "bg-emerald-500/15 text-[#16c75a]"
@@ -155,14 +411,42 @@ const CategoriesPage = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteMutation.mutate(s._id)}
+                    onClick={() =>
+                      toggleFieldMutation.mutate({
+                        id: s._id,
+                        updates: { isHidden: !s.isHidden },
+                      })
+                    }
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                      s.isHidden
+                        ? "bg-amber-500/15 text-amber-400 hover:bg-amber-500/25"
+                        : "bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-white/20"
+                    }`}
+                  >
+                    {s.isHidden ? "Show" : "Hide"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(s)}
+                    className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`Delete category "${s.name}"?`)) {
+                        deleteMutation.mutate(s._id);
+                      }
+                    }}
                     className="rounded-full border border-red-500/30 px-2.5 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
                   >
                     Delete
                   </button>
                 </div>
               </div>
-            ))}
+                ))
+              )}
           </div>
         </div>
       </div>

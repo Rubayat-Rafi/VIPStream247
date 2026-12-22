@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApp } from "../../context/AppContext";
 import { useAxiosPublic } from "../../hooks/useAxiosPublic";
 import { useAxiosSecure } from "../../hooks/useAxiosSecure";
@@ -173,24 +173,26 @@ const UsersPage = () => {
   const queryClient = useQueryClient();
 
   const [now, setNow] = useState(() => Date.now());
-
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(id);
   }, []);
+
   const [feedback, setFeedback] = useState({ type: "", text: "" });
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
 
-  // Quick Grant Form state (auto-filled when plan selected)
-  const [grantForm, setGrantForm] = useState({
-    email: "",
-    planId: "free",
-    hasPass: true,
-    plan: "",
-    durationDays: "",
-    planExpiresAt: "",
-  });
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
   // Modals state
   const [createOpen, setCreateOpen] = useState(false);
@@ -208,6 +210,16 @@ const UsersPage = () => {
     planExpiresAt: "",
   });
 
+  const [grantOpen, setGrantOpen] = useState(false);
+  const [grantForm, setGrantForm] = useState({
+    email: "",
+    planId: "free",
+    hasPass: true,
+    plan: "",
+    durationDays: "",
+    planExpiresAt: "",
+  });
+
   const [viewingUser, setViewingUser] = useState(null);
   const [editingUser, setEditingUser] = useState(null);
   const [editForm, setEditForm] = useState(null);
@@ -217,10 +229,48 @@ const UsersPage = () => {
     setTimeout(() => setFeedback({ type: "", text: "" }), 3000);
   };
 
-  const { data: users = [], isLoading } = useQuery({
-    queryKey: ["admin-users"],
-    queryFn: async () => (await axiosSecure.get("/admin/users")).data?.users || [],
+  const {
+    data: usersData = {
+      users: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+      totalPages: 1,
+      stats: { total: 0, active: 0, expired: 0, suspended: 0, admins: 0 },
+    },
+    isLoading,
+    isFetching,
+  } = useQuery({
+    queryKey: ["admin-users", page, limit, debouncedSearch, statusFilter, roleFilter],
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+        status: statusFilter,
+        role: roleFilter,
+      });
+      if (debouncedSearch) params.set("q", debouncedSearch);
+      return (await axiosSecure.get(`/admin/users?${params.toString()}`)).data;
+    },
+    placeholderData: keepPreviousData,
   });
+
+  const users = usersData.users || [];
+  const total = usersData.total ?? users.length;
+  const totalPages = usersData.totalPages || 1;
+
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
+  const stats = usersData.stats || {
+    total: 0,
+    active: 0,
+    expired: 0,
+    suspended: 0,
+    admins: 0,
+  };
 
   const { data: settings } = useQuery({
     queryKey: ["site-settings"],
@@ -282,6 +332,7 @@ const UsersPage = () => {
     mutationFn: (payload) => axiosSecure.post("/admin/users/grant-subscription", payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      setGrantOpen(false);
       setGrantForm({
         email: "",
         planId: "free",
@@ -296,33 +347,6 @@ const UsersPage = () => {
       showToast("error", err?.response?.data?.error || "Failed to grant subscription.");
     },
   });
-
-  const stats = useMemo(() => {
-    let active = 0;
-    let suspended = 0;
-    let admins = 0;
-    for (const u of users) {
-      if (getUserStatus(u, now) === "active") active += 1;
-      if (u.isSuspended) suspended += 1;
-      if (u.role === "admin") admins += 1;
-    }
-    return { total: users.length, active, suspended, admins };
-  }, [users, now]);
-
-  const filteredUsers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return users.filter((u) => {
-      const status = getUserStatus(u, now);
-      if (statusFilter === "active" && status !== "active") return false;
-      if (statusFilter === "expired" && status !== "expired") return false;
-      if (statusFilter === "suspended" && !u.isSuspended) return false;
-      if (statusFilter === "admins" && u.role !== "admin") return false;
-      if (!q) return true;
-      return [u.name, u.email, u.plan, u.role]
-        .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q));
-    });
-  }, [users, search, statusFilter, now]);
 
   const openEditModal = (u) => {
     const matchedPlan = plans.find((p) => p.name === u.plan);
@@ -340,6 +364,18 @@ const UsersPage = () => {
       durationDays: matchedPlan ? String(matchedPlan.durationDays || 30) : "",
       planExpiresAt: toLocalDateTimeInput(u.planExpiresAt),
     });
+  };
+
+  const openGrantModal = (prefillEmail = "") => {
+    setGrantForm({
+      email: prefillEmail,
+      planId: "free",
+      hasPass: true,
+      plan: "",
+      durationDays: "",
+      planExpiresAt: "",
+    });
+    setGrantOpen(true);
   };
 
   const handleGrantSubmit = (e) => {
@@ -396,6 +432,9 @@ const UsersPage = () => {
     });
   };
 
+  const startItem = total === 0 ? 0 : (page - 1) * limit + 1;
+  const endItem = Math.min(page * limit, total);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -403,16 +442,25 @@ const UsersPage = () => {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Manage Users</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Create, view, edit, suspend, or delete accounts and customize plan durations freely.
+            Create users, grant subscriptions, filter by role/status, and manage accounts.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-5 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
-        >
-          + Create User
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openGrantModal("")}
+            className="rounded-full border border-[#16c75a]/50 bg-[#16c75a]/10 hover:bg-[#16c75a]/20 px-4 py-2.5 text-xs font-bold text-[#16c75a] cursor-pointer"
+          >
+            Give Subscription
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-5 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+          >
+            + Create User
+          </button>
+        </div>
       </div>
 
       {/* Stats Strip */}
@@ -447,56 +495,24 @@ const UsersPage = () => {
         </div>
       )}
 
-      {/* Manual Subscription Grant by Email (with Auto-Filled Editable Fields) */}
-      <form
-        onSubmit={handleGrantSubmit}
-        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 text-xs"
-      >
-        <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-          Quick Grant / Customize Subscription
-        </h2>
-        <div>
-          <label className="block text-[11px] text-slate-500 mb-1">User Email *</label>
-          <input
-            type="email"
-            required
-            value={grantForm.email}
-            onChange={(e) => setGrantForm((prev) => ({ ...prev, email: e.target.value }))}
-            placeholder="user@example.com"
-            className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3.5 py-2.5 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
-          />
-        </div>
-        <PlanFieldsSection
-          plans={plans}
-          state={grantForm}
-          setState={setGrantForm}
-          showToggle={false}
-        />
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={grantByEmailMutation.isPending}
-            className="rounded-full bg-[#16c75a] hover:bg-[#19d863] disabled:opacity-60 px-6 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
-          >
-            {grantByEmailMutation.isPending ? "Granting..." : "Give Subscription"}
-          </button>
-        </div>
-      </form>
-
-      {/* Search & Status Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Search, Status & Role Filters */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: "all", label: "All" },
             { id: "active", label: "Active Pass" },
             { id: "expired", label: "Expired" },
+            { id: "free", label: "Free" },
             { id: "suspended", label: "Suspended" },
             { id: "admins", label: "Admins" },
           ].map((f) => (
             <button
               key={f.id}
               type="button"
-              onClick={() => setStatusFilter(f.id)}
+              onClick={() => {
+                setStatusFilter(f.id);
+                setPage(1);
+              }}
               className={`rounded-full px-3.5 py-1.5 text-[11px] font-semibold cursor-pointer ${
                 statusFilter === f.id
                   ? "bg-[#16c75a] text-slate-950 font-bold"
@@ -508,129 +524,296 @@ const UsersPage = () => {
           ))}
         </div>
 
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name, email, or plan..."
-          className="sm:w-64 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-4 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={roleFilter}
+            onChange={(e) => {
+              setRoleFilter(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-3.5 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+          >
+            <option value="all">All Roles</option>
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+          </select>
+
+          <select
+            value={limit}
+            onChange={(e) => {
+              setLimit(Number(e.target.value));
+              setPage(1);
+            }}
+            className="rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+          >
+            <option value={10}>10 / page</option>
+            <option value={20}>20 / page</option>
+            <option value={50}>50 / page</option>
+          </select>
+
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, email, or plan..."
+            className="sm:w-60 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] px-4 py-1.5 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+          />
+        </div>
       </div>
 
-      {/* Users List */}
+      {/* Users Table */}
       <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
-        <div className="border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
-          Registered Users ({filteredUsers.length})
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
+          <span>Registered Users ({total})</span>
+          {isFetching && !isLoading && (
+            <span className="text-[11px] font-medium text-[#16c75a]">Refreshing...</span>
+          )}
         </div>
 
-        {isLoading ? (
-          <div className="p-6 text-xs text-slate-400">Loading users...</div>
-        ) : filteredUsers.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-400">
-            No users match your current filter.
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-200 dark:divide-white/[0.06]">
-            {filteredUsers.map((u) => {
-              const status = getUserStatus(u, now);
-              const isSelf = String(u._id) === String(currentUser?.id || "");
-              return (
-                <div
-                  key={u._id}
-                  className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 text-xs"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-slate-900 dark:text-white truncate">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#0b0f17] text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <tr>
+                <th className="px-5 py-3 font-semibold">Name</th>
+                <th className="px-4 py-3 font-semibold">Email</th>
+                <th className="px-4 py-3 font-semibold">Role</th>
+                <th className="px-4 py-3 font-semibold">Subscription / Plan</th>
+                <th className="px-4 py-3 font-semibold">Expires</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-white/[0.06]">
+              {isLoading ? (
+                [1, 2, 3, 4, 5, 6].map((n) => (
+                  <tr key={n} className="animate-pulse">
+                    <td className="px-5 py-3.5">
+                      <div className="h-3.5 w-28 rounded bg-slate-200 dark:bg-white/10" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="h-3.5 w-40 rounded bg-slate-200 dark:bg-white/10" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="h-5 w-12 rounded-full bg-slate-200 dark:bg-white/10" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="h-3.5 w-24 rounded bg-slate-200 dark:bg-white/10" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="h-3.5 w-24 rounded bg-slate-200 dark:bg-white/10" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="h-5 w-14 rounded-full bg-slate-200 dark:bg-white/10" />
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="ml-auto h-6 w-36 rounded-full bg-slate-200 dark:bg-white/10" />
+                    </td>
+                  </tr>
+                ))
+              ) : users.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-10 text-center text-xs text-slate-400">
+                    No users match your current search or filter.
+                  </td>
+                </tr>
+              ) : (
+                users.map((u) => {
+                  const status = getUserStatus(u, now);
+                  const isSelf = String(u._id) === String(currentUser?.id || "");
+                  return (
+                    <tr
+                      key={u._id}
+                      className="hover:bg-slate-50/60 dark:hover:bg-white/[0.02] transition-colors"
+                    >
+                      <td className="px-5 py-3.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                         {u.name}
-                      </span>
-                      <span className="text-slate-400 font-normal truncate">({u.email})</span>
-                      {u.role === "admin" && (
-                        <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[10px] font-bold text-blue-400">
-                          Admin
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-500 dark:text-slate-300 whitespace-nowrap">
+                        {u.email}
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold capitalize ${
+                            u.role === "admin"
+                              ? "bg-blue-500/15 text-blue-400"
+                              : "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                          }`}
+                        >
+                          {u.role || "user"}
                         </span>
-                      )}
-                      {status === "suspended" ? (
-                        <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-bold text-red-400">
-                          Suspended
-                        </span>
-                      ) : status === "active" ? (
-                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-[#16c75a]">
-                          Active
-                        </span>
-                      ) : status === "expired" ? (
-                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-400">
-                          Expired
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      Plan: {u.hasPass ? u.plan : "No active plan"}
-                      {u.planExpiresAt
-                        ? ` · Expires: ${new Date(u.planExpiresAt).toLocaleString()}`
-                        : ""}
-                    </div>
-                    {u.lastSelectedPlan?.planName && (
-                      <div className="text-[11px] text-emerald-500/90">
-                        Last Clicked: {u.lastSelectedPlan.planName}
-                        {u.lastSelectedPlan.offerId
-                          ? ` (Offer ${u.lastSelectedPlan.offerId})`
-                          : ""}
-                        {` · a=${u.lastSelectedPlan.a || "-"} · sub3=${u.lastSelectedPlan.aff_sub3 || "-"}`}
-                      </div>
-                    )}
-                  </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                        {u.hasPass ? u.plan || "Active Pass" : "Free"}
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-400 whitespace-nowrap">
+                        {u.planExpiresAt
+                          ? new Date(u.planExpiresAt).toLocaleDateString()
+                          : "—"}
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        {status === "suspended" ? (
+                          <span className="rounded-full bg-red-500/15 px-2.5 py-0.5 text-[10px] font-bold text-red-400">
+                            Suspended
+                          </span>
+                        ) : status === "active" ? (
+                          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-[#16c75a]">
+                            Active
+                          </span>
+                        ) : status === "expired" ? (
+                          <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-400">
+                            Expired
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-300">
+                            Free
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setViewingUser(u)}
+                            className="rounded-full border border-slate-200 dark:border-white/15 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(u)}
+                            className="rounded-full bg-[#16c75a]/15 px-2.5 py-1 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSelf || updateUserMutation.isPending}
+                            onClick={() =>
+                              updateUserMutation.mutate({
+                                id: u._id,
+                                updates: { isSuspended: !u.isSuspended },
+                              })
+                            }
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-40 ${
+                              u.isSuspended
+                                ? "border border-emerald-500/40 text-[#16c75a] hover:bg-emerald-500/10"
+                                : "border border-amber-500/40 text-amber-400 hover:bg-amber-500/10"
+                            }`}
+                          >
+                            {u.isSuspended ? "Unsuspend" : "Suspend"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSelf || deleteUserMutation.isPending}
+                            onClick={() => {
+                              if (window.confirm(`Delete user "${u.email}" permanently?`)) {
+                                deleteUserMutation.mutate(u._id);
+                              }
+                            }}
+                            className="rounded-full border border-red-500/30 px-2.5 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer disabled:opacity-40"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setViewingUser(u)}
-                      className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] cursor-pointer"
-                    >
-                      View
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(u)}
-                      className="rounded-full bg-[#16c75a]/15 px-3 py-1 text-[11px] font-bold text-[#16c75a] hover:bg-[#16c75a]/25 cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSelf || updateUserMutation.isPending}
-                      onClick={() =>
-                        updateUserMutation.mutate({
-                          id: u._id,
-                          updates: { isSuspended: !u.isSuspended },
-                        })
-                      }
-                      className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-40 ${
-                        u.isSuspended
-                          ? "border border-emerald-500/40 text-[#16c75a] hover:bg-emerald-500/10"
-                          : "border border-amber-500/40 text-amber-400 hover:bg-amber-500/10"
-                      }`}
-                    >
-                      {u.isSuspended ? "Unsuspend" : "Suspend"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSelf || deleteUserMutation.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Delete user "${u.email}" permanently?`)) {
-                          deleteUserMutation.mutate(u._id);
-                        }
-                      }}
-                      className="rounded-full border border-red-500/30 px-3 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer disabled:opacity-40"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+        {/* Pagination Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-white/10 px-5 py-3 text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            Showing {startItem}–{endItem} of {total}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1 || isFetching}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] disabled:opacity-40 cursor-pointer"
+            >
+              Prev
+            </button>
+            <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={page >= totalPages || isFetching}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#16c75a] disabled:opacity-40 cursor-pointer"
+            >
+              Next
+            </button>
           </div>
-        )}
+        </div>
       </div>
+
+      {/* GIVE SUBSCRIPTION MODAL */}
+      {grantOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4 py-6 overflow-y-auto"
+          onClick={() => setGrantOpen(false)}
+        >
+          <form
+            onSubmit={handleGrantSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-6 space-y-4 text-xs shadow-2xl my-auto"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Give / Customize Subscription
+              </h2>
+              <button
+                type="button"
+                onClick={() => setGrantOpen(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-slate-500 mb-1">User Email *</label>
+              <input
+                type="email"
+                required
+                value={grantForm.email}
+                onChange={(e) => setGrantForm((prev) => ({ ...prev, email: e.target.value }))}
+                placeholder="user@example.com"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3.5 py-2.5 text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              />
+            </div>
+
+            <PlanFieldsSection
+              plans={plans}
+              state={grantForm}
+              setState={setGrantForm}
+              showToggle={false}
+            />
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setGrantOpen(false)}
+                className="rounded-full border border-slate-200 dark:border-white/15 px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={grantByEmailMutation.isPending}
+                className="rounded-full bg-[#16c75a] hover:bg-[#19d863] disabled:opacity-60 px-6 py-2 text-xs font-bold text-slate-950 cursor-pointer"
+              >
+                {grantByEmailMutation.isPending ? "Granting..." : "Give Subscription"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* CREATE USER MODAL */}
       {createOpen && (

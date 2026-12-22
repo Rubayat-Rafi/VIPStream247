@@ -5,20 +5,8 @@ const MAX_NOTIFICATIONS = 200;
 const activeVisitors = new Map();
 const missingServerAlerts = new Map();
 
-async function alertMissingServer(db, match) {
-  const slug = String(match?.slug || "").trim();
-  if (!slug) return;
-  const nowMs = Date.now();
-  const last = missingServerAlerts.get(slug) || 0;
-  if (nowMs - last < MISSING_SERVER_COOLDOWN_MS) return;
-
-  missingServerAlerts.set(slug, nowMs);
-  await recordNotification(db, {
-    type: "missing_server",
-    title: "Live Match Missing Server",
-    message: `${match.strEvent || slug} is LIVE now but has no stream server added!`,
-    meta: { matchSlug: slug, sport: match.sport || "", strEvent: match.strEvent || slug },
-  });
+async function alertMissingServer() {
+  // Missing-server notifications disabled; only signup/subscription/renew are recorded.
 }
 
 function pruneVisitors(nowMs = Date.now()) {
@@ -76,28 +64,6 @@ async function pingPresence(
   const cleanSlug = String(matchSlug || "").trim().slice(0, 140);
   const cleanTitle = String(matchTitle || "").trim().slice(0, 140);
   const watchingNow = Boolean(isWatching && cleanSlug);
-
-  if (!prev) {
-    if (user?.role !== "admin") {
-      await recordNotification(db, {
-        type: "visit",
-        title: isGuest ? "New Guest Entered" : "User Entered Site",
-        message: isGuest
-          ? `A guest visitor opened ${cleanPath}`
-          : `${user.name} (${user.email}) entered ${cleanPath}`,
-        meta: { path: cleanPath, userId: user?.id || null, isGuest },
-      });
-    }
-  } else if (watchingNow && (!prev.isWatching || prev.matchSlug !== cleanSlug)) {
-    if (user?.role !== "admin") {
-      await recordNotification(db, {
-        type: "watching",
-        title: "Live Stream Viewer",
-        message: `${displayName} started watching ${cleanTitle || cleanSlug}`,
-        meta: { matchSlug: cleanSlug, matchTitle: cleanTitle, userId: user?.id || null, isGuest },
-      });
-    }
-  }
 
   activeVisitors.set(cleanId, {
     visitorId: cleanId,

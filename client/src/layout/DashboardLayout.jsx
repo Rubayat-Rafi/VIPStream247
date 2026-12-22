@@ -5,6 +5,7 @@ import { useApp } from "../context/AppContext";
 import { useAxiosSecure } from "../hooks/useAxiosSecure";
 import { useSiteSettings } from "../hooks/useSiteSettings";
 import { usePageMeta } from "../hooks/usePageMeta";
+import NotFoundPage from "../pages/NotFound/NotFoundPage";
 
 const NAV_ITEMS = [
   { to: "/dashboard", label: "Overview", icon: "📊", end: true },
@@ -87,7 +88,9 @@ const DashboardLayout = () => {
   const { user, authLoading, theme, toggleTheme, logout } = useApp();
   const axiosSecure = useAxiosSecure();
   const queryClient = useQueryClient();
-  const { brand, logoUrl, showBrandText, brandInitial } = useSiteSettings();
+  const { brand, logoUrl, lightLogoUrl, showBrandText, brandInitial } = useSiteSettings();
+  const activeLogoUrl =
+    theme === "light" ? lightLogoUrl || logoUrl : logoUrl || lightLogoUrl;
   usePageMeta({ title: `${brand} Admin Dashboard`, noIndex: true });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -149,30 +152,7 @@ const DashboardLayout = () => {
   }
 
   if (!isAdmin) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] text-[var(--text-primary)] px-4">
-        <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-8 text-center space-y-4 shadow-xl">
-          <h1 className="text-2xl font-extrabold">Admin Dashboard</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Sign in with an admin account to access the dashboard.
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <Link
-              to="/auth/login"
-              className="rounded-full bg-[#16c75a] hover:bg-[#19d863] px-6 py-2.5 text-xs font-bold text-slate-950"
-            >
-              Sign in
-            </Link>
-            <Link
-              to="/cate/soccer"
-              className="rounded-full border border-slate-200 dark:border-white/15 px-5 py-2.5 text-xs font-semibold"
-            >
-              Back to Site
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+    return <NotFoundPage />;
   }
 
   const renderNavLinks = (onNavigate) => (
@@ -319,8 +299,8 @@ const DashboardLayout = () => {
         <div className="space-y-6">
           <Link to="/dashboard" className="block px-2 pt-1">
             <DashboardBrandLogo
-              key={logoUrl}
-              logoUrl={logoUrl}
+              key={activeLogoUrl}
+              logoUrl={activeLogoUrl}
               brand={brand}
               showBrandText={showBrandText}
               brandInitial={brandInitial}
@@ -369,8 +349,8 @@ const DashboardLayout = () => {
             <div className="space-y-6">
               <div className="flex items-center justify-between px-2 gap-2">
                 <DashboardBrandLogo
-                  key={logoUrl}
-                  logoUrl={logoUrl}
+                  key={activeLogoUrl}
+                  logoUrl={activeLogoUrl}
                   brand={brand}
                   showBrandText={showBrandText}
                   brandInitial={brandInitial}

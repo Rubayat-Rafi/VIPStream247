@@ -4,6 +4,7 @@ require("dotenv").config({ path: path.resolve(__dirname, ".env") });
 const zlib = require("zlib");
 const express = require("express");
 const { connectMongo } = require("./db/mongo");
+const { startSubscriptionCron } = require("./services/subscriptionCron");
 const siteRoutes = require("./routes/siteRoutes");
 const authRoutes = require("./routes/authRoutes");
 const sportsRoutes = require("./routes/sportsRoutes");
@@ -22,6 +23,7 @@ const allowedOrigins = Array.from(
     [
       // "http://localhost:5173",
       "https://v2.streamhub247.com",
+      "http://viaplaycast.com",
       ...String(process.env.CLIENT_URL || "").split(","),
     ]
       .map((o) => o.trim().replace(/\/+$/, ""))
@@ -109,6 +111,7 @@ app.use((err, _req, res, _next) => {
 
 connectMongo()
   .then(() => {
+    startSubscriptionCron();
     app.listen(PORT, () => {
       console.log(`VIPStream247 server running on http://localhost:${PORT} (MongoDB connected)`);
     });

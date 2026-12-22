@@ -1,13 +1,67 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router";
 import Container from "../../components/container/Container";
 import { useApp } from "../../context/AppContext";
+import { useAxiosSecure } from "../../hooks/useAxiosSecure";
 import { useSiteSettings } from "../../hooks/useSiteSettings";
 
 const AccountPage = () => {
-  const { user, authLoading, logout } = useApp();
+  const { user, authLoading, logout, updateUser } = useApp();
+  const axiosSecure = useAxiosSecure();
   const { brand } = useSiteSettings();
   const [now] = useState(() => Date.now());
+
+  const [nameInput, setNameInput] = useState("");
+  const [nameStatus, setNameStatus] = useState({ type: "", text: "" });
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordStatus, setPasswordStatus] = useState({ type: "", text: "" });
+
+  useEffect(() => {
+    if (user?.name !== undefined) {
+      setNameInput(user.name || "");
+    }
+  }, [user?.name]);
+
+  const updateNameMutation = useMutation({
+    mutationFn: (name) => axiosSecure.patch("/auth/profile", { name }),
+    onSuccess: (res) => {
+      if (res?.data?.user) {
+        updateUser(res.data.user);
+      }
+      setNameStatus({ type: "success", text: "Name updated!" });
+      setTimeout(() => setNameStatus({ type: "", text: "" }), 3000);
+    },
+    onError: (err) => {
+      setNameStatus({
+        type: "error",
+        text: err?.response?.data?.error || "Failed to update name.",
+      });
+    },
+  });
+
+  const changePasswordMutation = useMutation({
+    mutationFn: (payload) => axiosSecure.patch("/auth/password", payload),
+    onSuccess: (res) => {
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordStatus({
+        type: "success",
+        text: res?.data?.message || "Password updated!",
+      });
+      setTimeout(() => setPasswordStatus({ type: "", text: "" }), 3500);
+    },
+    onError: (err) => {
+      setPasswordStatus({
+        type: "error",
+        text: err?.response?.data?.error || "Failed to update password.",
+      });
+    },
+  });
 
   if (authLoading) {
     return (
@@ -53,6 +107,31 @@ const AccountPage = () => {
     (user.planExpiresAt && new Date(user.planExpiresAt).getTime() <= now) || user.isExpired
   );
   const isPassActive = Boolean(user.hasPass && !isExpired);
+
+  const handleNameSubmit = (e) => {
+    e.preventDefault();
+    setNameStatus({ type: "", text: "" });
+    const trimmed = nameInput.trim();
+    if (!trimmed) {
+      setNameStatus({ type: "error", text: "Name cannot be empty." });
+      return;
+    }
+    updateNameMutation.mutate(trimmed);
+  };
+
+  const handlePasswordSubmit = (e) => {
+    e.preventDefault();
+    setPasswordStatus({ type: "", text: "" });
+    if (newPassword.length < 6) {
+      setPasswordStatus({ type: "error", text: "New password must be at least 6 characters." });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordStatus({ type: "error", text: "New passwords do not match." });
+      return;
+    }
+    changePasswordMutation.mutate({ currentPassword, newPassword });
+  };
 
   return (
     <Container>
@@ -124,6 +203,118 @@ const AccountPage = () => {
           >
             Sign out
           </button>
+        </div>
+
+        {/* Profile Name & Password Forms */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+          <form
+            onSubmit={handleNameSubmit}
+            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 h-fit"
+          >
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Change Name</h2>
+            {nameStatus.text && (
+              <div
+                className={`rounded-xl border px-3 py-2 text-xs ${
+                  nameStatus.type === "error"
+                    ? "border-red-500/30 bg-red-500/10 text-red-400"
+                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                }`}
+              >
+                {nameStatus.text}
+              </div>
+            )}
+            <div className="text-xs">
+              <label className="block text-slate-500 dark:text-slate-400 mb-1.5">
+                Display Name
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={80}
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                placeholder="Your name"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={updateNameMutation.isPending}
+              className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] disabled:opacity-60 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer"
+            >
+              {updateNameMutation.isPending ? "Saving..." : "Save Name"}
+            </button>
+          </form>
+
+          <form
+            onSubmit={handlePasswordSubmit}
+            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-4 h-fit"
+          >
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Change Password</h2>
+            {passwordStatus.text && (
+              <div
+                className={`rounded-xl border px-3 py-2 text-xs ${
+                  passwordStatus.type === "error"
+                    ? "border-red-500/30 bg-red-500/10 text-red-400"
+                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                }`}
+              >
+                {passwordStatus.text}
+              </div>
+            )}
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-500 dark:text-slate-400 mb-1">
+                  Current Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 dark:text-slate-400 mb-1">
+                  New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  maxLength={128}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 dark:text-slate-400 mb-1">
+                  Confirm New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  maxLength={128}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={changePasswordMutation.isPending}
+              className="w-full rounded-full bg-[#16c75a] hover:bg-[#19d863] disabled:opacity-60 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer"
+            >
+              {changePasswordMutation.isPending ? "Updating..." : "Update Password"}
+            </button>
+          </form>
         </div>
       </div>
     </Container>

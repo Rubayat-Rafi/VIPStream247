@@ -37,7 +37,9 @@ function NavbarBrandLogo({ logoUrl, brand, showBrandText }) {
 const Navbar = () => {
   const { theme, toggleTheme, user, authLoading, logout, setSearchOpen } = useApp();
   const axiosPublic = useAxiosPublic();
-  const { brand, logoUrl, showBrandText } = useSiteSettings();
+  const { brand, logoUrl, lightLogoUrl, showBrandText } = useSiteSettings();
+  const activeLogoUrl =
+    theme === "light" ? lightLogoUrl || logoUrl : logoUrl || lightLogoUrl;
   const queryClient = useQueryClient();
   const [moreOpen, setMoreOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -127,8 +129,8 @@ const Navbar = () => {
           <div className="flex items-center gap-6">
             <Link to="/" className="flex items-center gap-2 shrink-0">
               <NavbarBrandLogo
-                key={logoUrl}
-                logoUrl={logoUrl}
+                key={activeLogoUrl}
+                logoUrl={activeLogoUrl}
                 brand={brand}
                 showBrandText={showBrandText}
               />
@@ -144,6 +146,16 @@ const Navbar = () => {
                 }
               >
                 Why Us?
+              </NavLink>
+              <NavLink
+                to="/channels"
+                className={({ isActive }) =>
+                  isActive
+                    ? "text-[#16c75a]"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
+                }
+              >
+                Live Channels
               </NavLink>
               <NavLink
                 to="/price"
@@ -353,7 +365,11 @@ const Navbar = () => {
                               : "border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26]"
                           }`}
                         >
-                          {item.icon || "🏆"}
+                          {item.imageUrl ? (
+                            <img src={item.imageUrl} alt={item.name} className="h-6 w-6 object-contain" />
+                          ) : (
+                            item.icon || "🏆"
+                          )}
                         </span>
                         <span
                           className={`text-[10px] leading-tight line-clamp-2 w-full ${
@@ -390,9 +406,14 @@ const Navbar = () => {
                       <Link
                         key={s.slug}
                         to={`/cate/${s.slug}`}
+                        onClick={() => setMoreOpen(false)}
                         className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
                       >
-                        <span className="text-base leading-none">{s.icon || "🏆"}</span>
+                        {s.imageUrl ? (
+                          <img src={s.imageUrl} alt={s.name} className="h-4 w-4 object-contain shrink-0" />
+                        ) : (
+                          <span className="text-base leading-none">{s.icon || "🏆"}</span>
+                        )}
                         <span className="truncate">{s.name}</span>
                       </Link>
                     ))}
@@ -402,13 +423,20 @@ const Navbar = () => {
             </div>
 
             {/* Desktop Horizontal Tabs */}
-            <div className="hidden md:flex items-center">
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            <div className="hidden md:flex items-center min-w-0 w-full">
+              <div
+                onWheel={(e) => {
+                  if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth && e.deltaY !== 0) {
+                    e.currentTarget.scrollLeft += e.deltaY;
+                  }
+                }}
+                className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto no-scrollbar touch-pan-x"
+              >
                 <NavLink
                   to="/"
                   end
                   className={({ isActive }) =>
-                    `flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm border-b-2 transition-colors ${
+                    `shrink-0 flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm border-b-2 transition-colors ${
                       isActive
                         ? "border-[#16c75a] text-slate-900 dark:text-white font-semibold"
                         : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
@@ -426,14 +454,18 @@ const Navbar = () => {
                     onMouseEnter={() => prefetchSport(item.slug)}
                     onFocus={() => prefetchSport(item.slug)}
                     className={({ isActive }) =>
-                      `flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm border-b-2 transition-colors ${
+                      `shrink-0 flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm border-b-2 transition-colors ${
                         isActive
                           ? "border-[#16c75a] text-slate-900 dark:text-white font-semibold"
                           : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                       }`
                     }
                   >
-                    <span className="text-sm leading-none">{item.icon || "🏆"}</span>
+                    {item.imageUrl ? (
+                      <img src={item.imageUrl} alt={item.name} className="h-4 w-4 object-contain shrink-0" />
+                    ) : (
+                      <span className="text-sm leading-none">{item.icon || "🏆"}</span>
+                    )}
                     <span>{item.name}</span>
                   </NavLink>
                 ))}
@@ -453,17 +485,22 @@ const Navbar = () => {
                   </button>
 
                   {moreOpen && (
-                    <div className="absolute left-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] p-3 shadow-2xl z-50">
+                    <div className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] p-3 shadow-2xl z-50">
                       <div className="grid grid-cols-2 gap-1.5">
                         {moreSports.map((s) => (
                           <Link
                             key={s.slug}
                             to={`/cate/${s.slug}`}
+                            onClick={() => setMoreOpen(false)}
                             onMouseEnter={() => prefetchSport(s.slug)}
                             onFocus={() => prefetchSport(s.slug)}
                             className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
                           >
-                            <span className="text-base leading-none">{s.icon || "🏆"}</span>
+                            {s.imageUrl ? (
+                              <img src={s.imageUrl} alt={s.name} className="h-4 w-4 object-contain shrink-0" />
+                            ) : (
+                              <span className="text-base leading-none">{s.icon || "🏆"}</span>
+                            )}
                             <span className="truncate">{s.name}</span>
                           </Link>
                         ))}
@@ -502,8 +539,8 @@ const Navbar = () => {
                 className="flex items-center gap-2 min-w-0"
               >
                 <NavbarBrandLogo
-                  key={`drawer-${logoUrl}`}
-                  logoUrl={logoUrl}
+                  key={`drawer-${activeLogoUrl}`}
+                  logoUrl={activeLogoUrl}
                   brand={brand}
                   showBrandText={showBrandText}
                 />
@@ -541,6 +578,13 @@ const Navbar = () => {
                 className="block rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
               >
                 Why Us?
+              </Link>
+              <Link
+                to="/channels"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
+              >
+                Live Channels
               </Link>
               <Link
                 to="/price"

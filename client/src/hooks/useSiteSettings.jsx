@@ -15,6 +15,7 @@ export function useSiteSettings() {
   const brand = data?.brand?.trim() || defaultBrand;
   const tagline = data?.tagline?.trim() || `${brand} Live Sports`;
   const logoUrl = data?.logoUrl?.trim() || "";
+  const lightLogoUrl = data?.lightLogoUrl?.trim() || "";
   const showBrandText = Boolean(data?.showBrandText);
   const matchDurationHours = Number(data?.matchDurationHours) || 3;
   const brandInitial = brand.charAt(0).toUpperCase() || "V";
@@ -24,6 +25,7 @@ export function useSiteSettings() {
     brand,
     tagline,
     logoUrl,
+    lightLogoUrl,
     showBrandText,
     matchDurationHours,
     brandInitial,

@@ -11,7 +11,11 @@ async function getSports(_req, res) {
     return res.json(cached);
   }
 
-  const sports = await getDb().collection("sports").find({}).sort({ order: 1, name: 1 }).toArray();
+  const sports = await getDb()
+    .collection("sports")
+    .find({ isHidden: { $ne: true } })
+    .sort({ order: 1, name: 1 })
+    .toArray();
   const payload = { sports };
   cache.set(cacheKey, payload, CATALOG_TTL_MS);
   cache.setPublicCacheHeaders(res, false);
@@ -27,7 +31,10 @@ async function getLeagues(req, res) {
     return res.json(cached);
   }
 
-  const leagueQuery = sport && sport !== "all" ? { sport } : {};
+  const leagueQuery =
+    sport && sport !== "all"
+      ? { sport, isHidden: { $ne: true } }
+      : { isHidden: { $ne: true } };
   const leagues = await getDb().collection("leagues").find(leagueQuery).toArray();
 
   const topLeagues = leagues

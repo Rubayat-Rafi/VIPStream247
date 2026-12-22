@@ -115,20 +115,11 @@ async function getEventDetail(req, res) {
     return res.status(404).json({ error: "Match not found" });
   }
 
-  let allSources = Array.isArray(match.sources)
+  const allSources = Array.isArray(match.sources)
     ? match.sources.filter((s) => s && typeof s.url === "string" && s.url.trim())
-    : [];
-
-  if (allSources.length === 0) {
-    const customStream = await db
-      .collection("custom_streams")
-      .findOne({ matchSlug: req.params.slug });
-    allSources = Array.isArray(customStream?.sources)
-      ? customStream.sources.filter((s) => s?.url)
-      : customStream?.embedUrl
-      ? [{ label: "Server 1", url: customStream.embedUrl }]
+    : match.embedUrl
+      ? [{ label: "Server 1", url: match.embedUrl }]
       : [];
-  }
 
   const settings = await db.collection("site_settings").findOne({ _id: "default" });
   const durationHours =
@@ -258,30 +249,16 @@ async function updateEventStream(req, res) {
   }
 
   const db = getDb();
-  await Promise.all([
-    db.collection("custom_streams").updateOne(
-      { matchSlug: req.params.slug },
-      {
-        $set: {
-          matchSlug: req.params.slug,
-          sources: normalizedSources,
-          embedUrl: normalizedSources[0].url,
-          updatedAt: new Date(),
-        },
+  await db.collection("matches").updateOne(
+    { slug: req.params.slug },
+    {
+      $set: {
+        sources: normalizedSources,
+        embedUrl: normalizedSources[0].url,
+        updatedAt: new Date(),
       },
-      { upsert: true }
-    ),
-    db.collection("matches").updateOne(
-      { slug: req.params.slug },
-      {
-        $set: {
-          sources: normalizedSources,
-          embedUrl: normalizedSources[0].url,
-          updatedAt: new Date(),
-        },
-      }
-    ),
-  ]);
+    }
+  );
 
   cache.invalidatePrefix("events:");
   cache.invalidatePrefix("search:");
@@ -308,7 +285,7 @@ async function searchAll(req, res) {
   const [matchedLeagues, rawEvents] = await Promise.all([
     db
       .collection("leagues")
-      .find({ $or: [{ name: regex }, { country: regex }] })
+      .find({ isHidden: { $ne: true }, $or: [{ name: regex }, { country: regex }] })
       .limit(8)
       .toArray(),
     db

@@ -203,6 +203,96 @@ function SearchableDropdown({
   );
 }
 
+function ServerUrlCombobox({ value = "", onChange, onSelectOption, options = [] }) {
+  const [open, setOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState(null);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+        setSearchTerm(null);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        setSearchTerm(null);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = (searchTerm !== null ? searchTerm : "").trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) =>
+      [o.label, o.sublabel, o.badge]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [options, searchTerm]);
+
+  return (
+    <div className="relative flex-1 min-w-0" ref={containerRef}>
+      <input
+        type="text"
+        value={value}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => {
+          const val = e.target.value;
+          onChange(val);
+          setSearchTerm(val);
+          setOpen(true);
+        }}
+        placeholder="Server URL or search existing..."
+        className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+      />
+
+      {open && options.length > 0 && (
+        <div className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#161b26] shadow-2xl divide-y divide-slate-100 dark:divide-white/[0.04]">
+          {filtered.length === 0 ? (
+            <div className="px-3 py-3 text-center text-[11px] text-slate-400">
+              No matching channels — press Save to use this custom URL
+            </div>
+          ) : (
+            filtered.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  onSelectOption(opt);
+                  setOpen(false);
+                  setSearchTerm(null);
+                }}
+                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold text-slate-900 dark:text-white truncate">
+                    {opt.label}
+                  </div>
+                  <div className="truncate text-[11px] text-slate-400">{opt.sublabel}</div>
+                </div>
+                {opt.badge && (
+                  <span className="shrink-0 rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-300">
+                    {opt.badge}
+                  </span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const StreamsPage = () => {
   const axiosPublic = useAxiosPublic();
   const axiosSecure = useAxiosSecure();
@@ -223,7 +313,6 @@ const StreamsPage = () => {
   const [streamSlug, setStreamSlug] = useState("");
   const [durationHours, setDurationHours] = useState("");
   const [streamSources, setStreamSources] = useState(EMPTY_SOURCES);
-  const [showAllCategoryChannels, setShowAllCategoryChannels] = useState(false);
 
   // Channels library state
   const [channelForm, setChannelForm] = useState({
@@ -233,6 +322,16 @@ const StreamsPage = () => {
     sources: EMPTY_CHANNEL_SOURCES,
   });
   const [channelsFilter, setChannelsFilter] = useState("");
+  const [previewChannel, setPreviewChannel] = useState(null);
+
+  useEffect(() => {
+    if (!previewChannel) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setPreviewChannel(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewChannel]);
 
   const showToast = (type, text) => {
     setFeedback({ type, text });
@@ -255,7 +354,7 @@ const StreamsPage = () => {
     queryFn: async () => (await axiosSecure.get("/admin/matches")).data?.matches || [],
   });
 
-  const { data: channels = [] } = useQuery({
+  const { data: channels = [], isLoading: isLoadingChannels } = useQuery({
     queryKey: ["admin-channels"],
     queryFn: async () => (await axiosSecure.get("/admin/channels")).data?.channels || [],
   });
@@ -359,24 +458,10 @@ const StreamsPage = () => {
     [activeMatches, sportNameBySlug]
   );
 
-  // Channels filtered by selected match's category (unless "Show All" toggled)
-  const categoryFilteredChannels = useMemo(() => {
-    if (!selectedMatch || showAllCategoryChannels) return channels;
-    const matchSportSlug = String(selectedMatch.sport || "").toLowerCase();
-    const matchSportName = String(
-      sportNameBySlug.get(matchSportSlug) || selectedMatch.strSport || ""
-    ).toLowerCase();
-
-    return channels.filter((ch) => {
-      const cat = String(ch.category || "").trim().toLowerCase();
-      return cat === "all" || cat === matchSportSlug || (matchSportName && cat === matchSportName);
-    });
-  }, [channels, selectedMatch, showAllCategoryChannels, sportNameBySlug]);
-
-  // Flattened per-server options so admin can also pick an individual URL from a multi-URL channel
+  // Flattened per-server options across all channels in the Channels List
   const channelServerOptions = useMemo(() => {
     const list = [];
-    for (const ch of categoryFilteredChannels) {
+    for (const ch of channels) {
       const chSources = getChannelSources(ch);
       for (let i = 0; i < chSources.length; i++) {
         const s = chSources[i];
@@ -386,13 +471,13 @@ const StreamsPage = () => {
           value: `${ch._id}::${i}`,
           label,
           sublabel: s.url,
-          badge: sportNameBySlug.get(ch.category) || ch.category,
+          badge: s.label || sportNameBySlug.get(ch.category) || ch.category,
           source: { label, url: s.url },
         });
       }
     }
     return list;
-  }, [categoryFilteredChannels, sportNameBySlug]);
+  }, [channels, sportNameBySlug]);
 
   const filteredChannelsList = useMemo(() => {
     const q = channelsFilter.trim().toLowerCase();
@@ -406,7 +491,6 @@ const StreamsPage = () => {
 
   const handleSelectMatch = (id) => {
     setSelectedMatchId(id);
-    setShowAllCategoryChannels(false);
     if (!id) {
       setStreamSlug("");
       setDurationHours("");
@@ -660,111 +744,77 @@ const StreamsPage = () => {
                 </div>
               </div>
 
-              {/* Per-server Inputs (pick channel stream OR paste URL directly) */}
+              {/* Per-server Inputs (single combined field: type/paste URL or pick from channel list) */}
               <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <label className="block text-slate-500">
-                      Embed Sources * (pick or paste URL)
-                    </label>
-                    {selectedMatch && (
-                      <span className="rounded-full bg-[#16c75a]/15 px-2 py-0.5 text-[10px] font-bold text-[#16c75a]">
-                        {showAllCategoryChannels
-                          ? "All Categories"
-                          : sportNameBySlug.get(selectedMatch.sport) || selectedMatch.sport}
-                      </span>
-                    )}
-                  </div>
-                  {selectedMatch && channels.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllCategoryChannels((v) => !v)}
-                      className="text-[10px] font-semibold text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      {showAllCategoryChannels ? "Filter by match" : "Show all channels"}
-                    </button>
-                  )}
-                </div>
-                {streamSources.map((src, idx) => {
-                  const matchedServerVal =
-                    channelServerOptions.find((o) => o.source.url === src.url)?.value || "";
-                  return (
-                    <div
-                      key={idx}
-                      className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#0b0f17] p-3 space-y-2"
-                    >
-                      <div className="flex items-center gap-2">
-                        <input
-                          value={src.label}
-                          onChange={(e) =>
-                            setStreamSources((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, label: e.target.value } : item
-                              )
-                            )
-                          }
-                          placeholder={`Server ${idx + 1}`}
-                          className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
-                        />
-                        {streamSources.length > 1 ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setStreamSources((prev) => prev.filter((_, i) => i !== idx))
-                            }
-                            className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
-                          >
-                            Remove
-                          </button>
-                        ) : src.url ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setStreamSources([{ label: "Server 1", url: "" }])
-                            }
-                            className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-400 hover:bg-white/5 cursor-pointer"
-                          >
-                            Clear
-                          </button>
-                        ) : null}
-                      </div>
-
-                      {channels.length > 0 && (
-                        <SearchableDropdown
-                          value={matchedServerVal}
-                          onChange={(_val, opt) => {
-                            if (!opt?.source) return;
-                            setStreamSources((prev) =>
-                              prev.map((item, i) => (i === idx ? opt.source : item))
-                            );
-                          }}
-                          options={channelServerOptions}
-                          placeholder={
-                            channelServerOptions.length === 0
-                              ? "No channels in this category (click Show all channels)"
-                              : "Select a channel stream..."
-                          }
-                          searchPlaceholder="Search channel or stream URL..."
-                          emptyText="No matching channel streams"
-                        />
-                      )}
-
-                      <input
-                        type="url"
-                        value={src.url}
-                        onChange={(e) =>
-                          setStreamSources((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, url: e.target.value } : item
-                            )
+                <label className="block text-slate-500">Server URLs *</label>
+                {streamSources.map((src, idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#0b0f17] p-2.5"
+                  >
+                    <input
+                      value={src.label}
+                      onChange={(e) =>
+                        setStreamSources((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, label: e.target.value } : item
                           )
+                        )
+                      }
+                      placeholder={`Title (Server ${idx + 1})`}
+                      className="w-full sm:w-36 shrink-0 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                    />
+
+                    <ServerUrlCombobox
+                      value={src.url}
+                      options={channelServerOptions}
+                      onChange={(val) =>
+                        setStreamSources((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, url: val } : item
+                          )
+                        )
+                      }
+                      onSelectOption={(opt) =>
+                        setStreamSources((prev) =>
+                          prev.map((item, i) => {
+                            if (i !== idx) return item;
+                            const hasCustomLabel =
+                              item.label &&
+                              item.label.trim() &&
+                              !/^Server \d+$/i.test(item.label.trim());
+                            return {
+                              label: hasCustomLabel ? item.label : opt.source.label,
+                              url: opt.source.url,
+                            };
+                          })
+                        )
+                      }
+                    />
+
+                    {streamSources.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStreamSources((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        placeholder="Or paste https://embed-player-url..."
-                        className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
-                      />
-                    </div>
-                  );
-                })}
+                        className="shrink-0 rounded-lg border border-red-500/25 px-3 py-2 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    ) : src.url ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStreamSources([{ label: "Server 1", url: "" }])
+                        }
+                        className="shrink-0 rounded-lg border border-slate-200 dark:border-white/10 px-3 py-2 text-[11px] font-semibold text-slate-400 hover:bg-white/5 cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -939,7 +989,23 @@ const StreamsPage = () => {
             </div>
 
             <div className="divide-y divide-slate-200 dark:divide-white/[0.06]">
-              {filteredChannelsList.length === 0 ? (
+              {isLoadingChannels ? (
+                [1, 2, 3, 4].map((n) => (
+                  <div
+                    key={n}
+                    className="flex items-center justify-between gap-3 px-5 py-4 animate-pulse"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="h-4 w-40 rounded bg-slate-200 dark:bg-white/10" />
+                      <div className="h-3 w-56 rounded bg-slate-200 dark:bg-white/10" />
+                    </div>
+                    <div className="flex gap-2">
+                      <div className="h-6 w-14 rounded-full bg-slate-200 dark:bg-white/10" />
+                      <div className="h-6 w-12 rounded-full bg-slate-200 dark:bg-white/10" />
+                    </div>
+                  </div>
+                ))
+              ) : filteredChannelsList.length === 0 ? (
                 <p className="p-6 text-xs text-slate-400">
                   {channelsFilter.trim()
                     ? "No channels match your search."
@@ -980,6 +1046,22 @@ const StreamsPage = () => {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {chSources.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewChannel({
+                                name: ch.name,
+                                category: catLabel,
+                                sources: chSources,
+                                sourceIdx: 0,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-3 py-1 text-[11px] font-bold text-sky-400 hover:bg-sky-500/25 cursor-pointer"
+                          >
+                            <span>&#9654;</span> Play
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -1021,6 +1103,89 @@ const StreamsPage = () => {
                   );
                 })
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Channel Video Preview Modal */}
+      {previewChannel && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={() => setPreviewChannel(null)}
+        >
+          <div
+            className="w-full max-w-4xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 px-5 py-3.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                  {previewChannel.name}
+                </span>
+                {previewChannel.category && (
+                  <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                    {previewChannel.category}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewChannel(null)}
+                className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-red-400 hover:text-red-400 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+
+            {previewChannel.sources.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-white/10 px-5 py-2.5 bg-slate-50/70 dark:bg-[#0b0f17]">
+                <span className="text-[11px] font-semibold text-slate-400">Server:</span>
+                {previewChannel.sources.map((src, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() =>
+                      setPreviewChannel((prev) => (prev ? { ...prev, sourceIdx: idx } : prev))
+                    }
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                      previewChannel.sourceIdx === idx
+                        ? "bg-[#16c75a] text-slate-950"
+                        : "bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-white/20"
+                    }`}
+                  >
+                    {src.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="relative aspect-video w-full bg-[#070b12]">
+              {(() => {
+                const activeSource =
+                  previewChannel.sources[previewChannel.sourceIdx] || previewChannel.sources[0];
+                const activeUrl = activeSource?.url || "";
+                const isDirectVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(activeUrl);
+                return isDirectVideo ? (
+                  <video
+                    key={activeUrl}
+                    src={activeUrl}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="h-full w-full"
+                  />
+                ) : (
+                  <iframe
+                    key={activeUrl}
+                    src={activeUrl}
+                    title={previewChannel.name}
+                    className="h-full w-full border-0"
+                    allow="autoplay; fullscreen; encrypted-media; picture-in-picture; accelerometer; clipboard-write; gyroscope"
+                    allowFullScreen
+                  />
+                );
+              })()}
             </div>
           </div>
         </div>

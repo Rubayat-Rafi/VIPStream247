@@ -17,16 +17,39 @@ const AuthPage = ({ mode = "login" }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const resetToken = searchParams.get("token") || "";
 
   const authMutation = useMutation({
     mutationFn: async () => {
+      if (mode === "forgot") {
+        const res = await axiosPublic.post("/auth/forgot-password", { email });
+        return res.data;
+      }
+      if (mode === "reset") {
+        const res = await axiosPublic.post("/auth/reset-password", {
+          token: resetToken,
+          password,
+        });
+        return res.data;
+      }
       const endpoint = mode === "register" ? "/auth/register" : "/auth/login";
       const res = await axiosPublic.post(endpoint, { name, email, password });
       return res.data;
     },
     onSuccess: (data) => {
+      if (mode === "forgot") {
+        setInfo(data?.message || "If an account exists for that email, a reset link has been sent.");
+        return;
+      }
+      if (mode === "reset") {
+        setInfo(data?.message || "Password updated. You can now sign in.");
+        setPassword("");
+        setConfirmPassword("");
+        return;
+      }
       loginSuccess(data.token, data.user);
       navigate(nextPath);
     },
@@ -40,9 +63,15 @@ const AuthPage = ({ mode = "login" }) => {
     setError("");
     setInfo("");
 
-    if (mode === "forgot") {
-      setInfo("If an account exists for that email, a reset link has been sent.");
-      return;
+    if (mode === "reset") {
+      if (!resetToken) {
+        setError("Reset token is missing. Please request a new reset link.");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Passwords do not match.");
+        return;
+      }
     }
 
     authMutation.mutate();
@@ -58,11 +87,15 @@ const AuthPage = ({ mode = "login" }) => {
                 ? "Create your account"
                 : mode === "forgot"
                 ? "Reset your password"
+                : mode === "reset"
+                ? "Set a new password"
                 : `Sign in to ${brand}`}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {mode === "forgot"
                 ? "Enter your email and we will send recovery instructions."
+                : mode === "reset"
+                ? "Enter your new password below."
                 : "Access live sports streams, schedules, and your pass."}
             </p>
           </div>
@@ -94,25 +127,27 @@ const AuthPage = ({ mode = "login" }) => {
               </div>
             )}
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Email
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
-              />
-            </div>
+            {mode !== "reset" && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+            )}
 
             {mode !== "forgot" && (
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Password
+                    {mode === "reset" ? "New Password" : "Password"}
                   </label>
                   {mode === "login" && (
                     <Link to="/auth/forgot" className="text-[11px] text-[#16c75a] hover:underline">
@@ -131,6 +166,22 @@ const AuthPage = ({ mode = "login" }) => {
               </div>
             )}
 
+            {mode === "reset" && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Confirm Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+                />
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={authMutation.isPending}
@@ -142,6 +193,8 @@ const AuthPage = ({ mode = "login" }) => {
                 ? "Create account"
                 : mode === "forgot"
                 ? "Send reset link"
+                : mode === "reset"
+                ? "Update password"
                 : "Sign in"}
             </button>
           </form>

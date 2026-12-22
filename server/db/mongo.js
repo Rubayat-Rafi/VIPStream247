@@ -41,6 +41,7 @@ async function seedInitialData(database) {
       brand: "VIPStream247",
       tagline: "VIPStream247 Live Sports",
       logoUrl: "",
+      lightLogoUrl: "",
       showBrandText: false,
       defaultTheme: "dark",
       matchDurationHours: 3,
@@ -67,6 +68,19 @@ async function seedInitialData(database) {
       await settingsCol.updateOne({ _id: "default" }, { $set: patch });
     }
   }
+
+  // Ensure pricingplans collection is populated from site_settings.pricingPlans if empty
+  const pricingCol = database.collection("pricingplans");
+  const existingPlansCount = await pricingCol.estimatedDocumentCount();
+  const sourcePlans = existingSettings?.pricingPlans;
+  if (existingPlansCount === 0 && Array.isArray(sourcePlans) && sourcePlans.length > 0) {
+    const docs = sourcePlans.map((p, idx) => ({
+      ...p,
+      order: typeof p.order === "number" ? p.order : idx,
+      updatedAt: new Date(),
+    }));
+    await pricingCol.insertMany(docs);
+  }
 }
 
 async function connectMongo() {
@@ -77,9 +91,15 @@ async function connectMongo() {
 
   await Promise.all([
     db.collection("users").createIndex({ email: 1 }, { unique: true }),
+    db.collection("users").createIndex({ hasPass: 1, planExpiresAt: 1 }),
+    db.collection("pricingplans").createIndex({ id: 1 }),
+    db.collection("pricingplans").createIndex({ order: 1 }),
+    db.collection("selectedPlans").createIndex({ email: 1 }, { unique: true }),
     db.collection("sessions").createIndex({ token: 1 }, { unique: true }),
+    db.collection("sessions").createIndex({ email: 1 }),
     db.collection("sessions").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-    db.collection("custom_streams").createIndex({ matchSlug: 1 }, { unique: true }),
+    db.collection("password_resets").createIndex({ tokenHash: 1 }, { unique: true }),
+    db.collection("password_resets").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("matches").createIndex({ slug: 1 }, { unique: true }),
     db.collection("matches").createIndex({ idEvent: 1 }),
     db.collection("matches").createIndex({ sport: 1, isPublished: 1, strTimestamp: 1 }),
@@ -93,6 +113,46 @@ async function connectMongo() {
     db.collection("guest_trials").createIndex({ deviceId: 1 }),
     db.collection("guest_trials").createIndex({ ipHash: 1 }),
   ]);
+
+  // One-time cleanup: merge any legacy custom_streams into matches and drop custom_streams
+  try {
+    const legacyStreams = await db.collection("custom_streams").find({}).toArray();
+    for (const s of legacyStreams) {
+      if (s.matchSlug && Array.isArray(s.sources) && s.sources.length > 0) {
+        await db.collection("matches").updateOne(
+          { slug: s.matchSlug, "sources.0": { $exists: false } },
+          {
+            $set: {
+              sources: s.sources,
+              embedUrl: s.embedUrl || s.sources[0]?.url || "",
+              updatedAt: s.updatedAt || new Date(),
+            },
+          }
+        );
+      }
+    }
+    await db.collection("custom_streams").drop().catch(() => {});
+  } catch {
+    // Ignore if custom_streams does not exist
+  }
+
+  // One-time cleanup: keep only the newest session per email
+  try {
+    const dupes = await db
+      .collection("sessions")
+      .aggregate([
+        { $sort: { createdAt: -1 } },
+        { $group: { _id: "$email", ids: { $push: "$_id" }, count: { $sum: 1 } } },
+        { $match: { count: { $gt: 1 } } },
+      ])
+      .toArray();
+    const toDelete = dupes.flatMap((d) => d.ids.slice(1));
+    if (toDelete.length > 0) {
+      await db.collection("sessions").deleteMany({ _id: { $in: toDelete } });
+    }
+  } catch {
+    // Non-fatal
+  }
 
   await seedInitialData(db);
   return db;

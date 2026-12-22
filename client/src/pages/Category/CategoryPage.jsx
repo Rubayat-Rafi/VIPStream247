@@ -188,6 +188,12 @@ const CategoryPage = () => {
                     alt=""
                     className="h-11 w-11 sm:h-12 sm:w-12 object-contain drop-shadow"
                   />
+                ) : activeSport?.imageUrl ? (
+                  <img
+                    src={activeSport.imageUrl}
+                    alt={activeSport.name}
+                    className="h-11 w-11 sm:h-12 sm:w-12 object-contain drop-shadow"
+                  />
                 ) : (
                   <span className="text-3xl sm:text-4xl">{activeSport?.icon || "🏆"}</span>
                 )}

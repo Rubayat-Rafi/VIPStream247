@@ -197,6 +197,8 @@ const OverviewPage = () => {
   const axiosSecure = useAxiosSecure();
   const { brand } = useSiteSettings();
   const [visitorTab, setVisitorTab] = useState("all");
+  const [visitorSearch, setVisitorSearch] = useState("");
+  const [activitySearch, setActivitySearch] = useState("");
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -204,14 +206,14 @@ const OverviewPage = () => {
     return () => clearInterval(id);
   }, []);
 
-  const { data: liveOverview } = useQuery({
+  const { data: liveOverview, isLoading: isLoadingOverview } = useQuery({
     queryKey: ["admin-live-overview"],
     queryFn: async () => (await axiosSecure.get("/admin/live-overview")).data,
     refetchInterval: 15000,
     refetchIntervalInBackground: false,
   });
 
-  const { data: notifData = { unreadCount: 0, notifications: [] } } = useQuery({
+  const { data: notifData = { unreadCount: 0, notifications: [] }, isLoading: isLoadingNotifs } = useQuery({
     queryKey: ["admin-notifications"],
     queryFn: async () => (await axiosSecure.get("/admin/notifications")).data,
     refetchInterval: 15000,
@@ -244,12 +246,30 @@ const OverviewPage = () => {
     document.getElementById("live-users-section")?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const visibleVisitors =
+  const baseVisitors =
     visitorTab === "watching"
       ? presence.visitors.filter((v) => v.isWatching)
       : presence.visitors;
 
-  const recentNotifications = (notifData.notifications || []).slice(0, 8);
+  const vq = visitorSearch.trim().toLowerCase();
+  const visibleVisitors = vq
+    ? baseVisitors.filter((v) =>
+        [v.name, v.email, v.plan, v.path, v.matchTitle, v.matchSlug]
+          .filter(Boolean)
+          .some((val) => String(val).toLowerCase().includes(vq))
+      )
+    : baseVisitors;
+
+  const aq = activitySearch.trim().toLowerCase();
+  const recentNotifications = (notifData.notifications || [])
+    .filter(
+      (n) =>
+        !aq ||
+        [n.type, n.title, n.message]
+          .filter(Boolean)
+          .some((val) => String(val).toLowerCase().includes(aq))
+    )
+    .slice(0, 8);
 
   return (
     <div className="space-y-6">
@@ -268,6 +288,20 @@ const OverviewPage = () => {
       </div>
 
       {/* KPI Row */}
+      {isLoadingOverview ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div
+              key={n}
+              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5 space-y-3"
+            >
+              <div className="h-3 w-24 rounded bg-slate-200 dark:bg-white/10" />
+              <div className="h-8 w-28 rounded bg-slate-200 dark:bg-white/10" />
+              <div className="h-3 w-20 rounded bg-slate-200 dark:bg-white/10" />
+            </div>
+          ))}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-5">
           <div className="text-xs font-medium text-slate-400">Revenue</div>
@@ -338,6 +372,7 @@ const OverviewPage = () => {
           <div className="mt-1 text-[11px] text-slate-400">currently active</div>
         </Link>
       </div>
+      )}
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -359,7 +394,13 @@ const OverviewPage = () => {
             <span className="text-sm font-bold text-slate-900 dark:text-white">
               Live Users &amp; Stream Watchers
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <input
+                value={visitorSearch}
+                onChange={(e) => setVisitorSearch(e.target.value)}
+                placeholder="Search visitor..."
+                className="w-36 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-[11px] font-normal text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+              />
               <button
                 type="button"
                 onClick={() => setVisitorTab("all")}
@@ -446,10 +487,30 @@ const OverviewPage = () => {
 
         {/* Recent Activity Feed */}
         <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] overflow-hidden">
-          <div className="border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
-            Recent Activity
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 px-5 py-3.5">
+            <span className="text-sm font-bold text-slate-900 dark:text-white">
+              Recent Activity
+            </span>
+            <input
+              value={activitySearch}
+              onChange={(e) => setActivitySearch(e.target.value)}
+              placeholder="Search activity..."
+              className="w-36 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1 text-[11px] text-slate-900 dark:text-white focus:border-[#16c75a] focus:outline-none"
+            />
           </div>
-          {recentNotifications.length === 0 ? (
+          {isLoadingNotifs ? (
+            <div className="divide-y divide-slate-200 dark:divide-white/[0.06]">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="px-4 py-3 space-y-2 animate-pulse">
+                  <div className="flex justify-between">
+                    <div className="h-3.5 w-16 rounded-full bg-slate-200 dark:bg-white/10" />
+                    <div className="h-3 w-12 rounded bg-slate-200 dark:bg-white/10" />
+                  </div>
+                  <div className="h-3 w-4/5 rounded bg-slate-200 dark:bg-white/10" />
+                </div>
+              ))}
+            </div>
+          ) : recentNotifications.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-400">
               No recent activity recorded yet.
             </div>
