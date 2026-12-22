@@ -23,7 +23,11 @@ const allowedOrigins = Array.from(
     [
       // "http://localhost:5173",
       "https://v2.streamhub247.com",
+
       "http://viaplaycast.com",
+      "https://viaplaycast.com",
+      "http://www.viaplaycast.com",
+      "https://www.viaplaycast.com",
       ...String(process.env.CLIENT_URL || "").split(","),
     ]
       .map((o) => o.trim().replace(/\/+$/, ""))
