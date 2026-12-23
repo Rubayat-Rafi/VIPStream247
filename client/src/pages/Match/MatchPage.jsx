@@ -57,6 +57,44 @@ function buildAutoplayUrl(rawUrl) {
   }
 }
 
+function MatchBackdrop({ event, hasAwayTeam }) {
+  const [bgFailed, setBgFailed] = useState(false);
+
+  if (event?.backgroundUrl && !bgFailed) {
+    return (
+      <img
+        src={event.backgroundUrl}
+        alt=""
+        onError={() => setBgFailed(true)}
+        className="absolute inset-0 h-full w-full object-cover pointer-events-none"
+      />
+    );
+  }
+
+  return (
+    <div className="absolute inset-0 grid grid-cols-2 overflow-hidden pointer-events-none">
+      <div className="relative flex items-center justify-center overflow-hidden bg-red-950/30">
+        {event?.strHomeTeamBadge && (
+          <img
+            src={event.strHomeTeamBadge}
+            alt=""
+            className="h-72 w-72 object-contain opacity-35 blur-2xl scale-125"
+          />
+        )}
+      </div>
+      <div className="relative flex items-center justify-center overflow-hidden bg-[var(--accent)]/30">
+        {(hasAwayTeam ? event?.strAwayTeamBadge : event?.strLeagueBadge) && (
+          <img
+            src={hasAwayTeam ? event.strAwayTeamBadge : event.strLeagueBadge}
+            alt=""
+            className="h-72 w-72 object-contain opacity-35 blur-2xl scale-125"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
 const MatchPage = () => {
   const { slug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -291,27 +329,12 @@ const MatchPage = () => {
                     </>
                   ) : (
                     <div className="relative flex h-full w-full flex-col items-center justify-center p-6 text-center text-white select-none">
-                      {/* Split Blurred Team Badge Backdrop */}
-                      <div className="absolute inset-0 grid grid-cols-2 overflow-hidden pointer-events-none">
-                        <div className="relative flex items-center justify-center overflow-hidden bg-red-950/30">
-                          {event.strHomeTeamBadge && (
-                            <img
-                              src={event.strHomeTeamBadge}
-                              alt=""
-                              className="h-72 w-72 object-contain opacity-35 blur-2xl scale-125"
-                            />
-                          )}
-                        </div>
-                        <div className="relative flex items-center justify-center overflow-hidden bg-[var(--accent)]/30">
-                          {(hasAwayTeam ? event.strAwayTeamBadge : event.strLeagueBadge) && (
-                            <img
-                              src={hasAwayTeam ? event.strAwayTeamBadge : event.strLeagueBadge}
-                              alt=""
-                              className="h-72 w-72 object-contain opacity-35 blur-2xl scale-125"
-                            />
-                          )}
-                        </div>
-                      </div>
+                      {/* Custom Background Image or Split Blurred Team Badge Backdrop */}
+                      <MatchBackdrop
+                        key={event.backgroundUrl || event.slug || "backdrop"}
+                        event={event}
+                        hasAwayTeam={hasAwayTeam}
+                      />
                       <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/45 to-black/80 pointer-events-none" />
 
                       {/* State 0: Game Over */}

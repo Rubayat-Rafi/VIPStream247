@@ -203,6 +203,7 @@ const MatchesPage = () => {
     strAwayTeam: "",
     strHomeTeamBadge: "",
     strAwayTeamBadge: "",
+    backgroundUrl: "",
     slug: "",
     dateEvent: new Date().toISOString().slice(0, 10),
     strTime: "20:00",
@@ -324,6 +325,7 @@ const MatchesPage = () => {
         strAwayTeam: "",
         strHomeTeamBadge: "",
         strAwayTeamBadge: "",
+        backgroundUrl: "",
         slug: "",
         strVenue: "",
         durationHours: "",
@@ -494,6 +496,7 @@ const MatchesPage = () => {
       strEvent: match.strEvent || "",
       strHomeTeamBadge: match.strHomeTeamBadge || "",
       strAwayTeamBadge: match.strAwayTeamBadge || "",
+      backgroundUrl: match.backgroundUrl || "",
       dateEvent: match.dateEvent || "",
       strTime: String(match.strTime || "").slice(0, 5),
       strVenue: match.strVenue || "",
@@ -526,6 +529,7 @@ const MatchesPage = () => {
         strEvent,
         strHomeTeamBadge: editingDetails.strHomeTeamBadge.trim(),
         strAwayTeamBadge: editingDetails.strAwayTeamBadge.trim(),
+        backgroundUrl: editingDetails.backgroundUrl.trim(),
         dateEvent: cleanDate,
         strTime: normalizedTime,
         ...(strTimestamp ? { strTimestamp } : {}),
@@ -1142,6 +1146,14 @@ const MatchesPage = () => {
               onNotify={showToast}
             />
 
+            <BadgeUrlField
+              label="Background Image URL"
+              value={customForm.backgroundUrl}
+              onChange={(val) => setCustomForm((p) => ({ ...p, backgroundUrl: val }))}
+              axiosSecure={axiosSecure}
+              onNotify={showToast}
+            />
+
             <div>
               <label className="block text-slate-500 mb-1">Custom URL Slug (optional)</label>
               <input
@@ -1552,6 +1564,16 @@ const MatchesPage = () => {
                 value={editingDetails.strLeagueBadge}
                 onChange={(val) =>
                   setEditingDetails((p) => ({ ...p, strLeagueBadge: val }))
+                }
+                axiosSecure={axiosSecure}
+                onNotify={showToast}
+              />
+
+              <BadgeUrlField
+                label="Background Image URL"
+                value={editingDetails.backgroundUrl}
+                onChange={(val) =>
+                  setEditingDetails((p) => ({ ...p, backgroundUrl: val }))
                 }
                 axiosSecure={axiosSecure}
                 onNotify={showToast}

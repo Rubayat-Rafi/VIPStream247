@@ -424,6 +424,7 @@ async function createCustomMatch(req, res) {
     strAwayTeam,
     strHomeTeamBadge,
     strAwayTeamBadge,
+    backgroundUrl,
     slug: customSlug,
     dateEvent,
     strTime,
@@ -464,10 +465,11 @@ async function createCustomMatch(req, res) {
       : null;
   const now = new Date();
 
-  const [leagueLogoRes, homeLogoRes, awayLogoRes] = await Promise.all([
+  const [leagueLogoRes, homeLogoRes, awayLogoRes, bgRes] = await Promise.all([
     mirrorImageUrlToCdn(strLeagueBadge, db),
     mirrorImageUrlToCdn(strHomeTeamBadge, db),
     mirrorImageUrlToCdn(strAwayTeamBadge, db),
+    mirrorImageUrlToCdn(backgroundUrl, db),
   ]);
 
   const doc = {
@@ -484,6 +486,7 @@ async function createCustomMatch(req, res) {
     strAwayTeam: away,
     strHomeTeamBadge: homeLogoRes.url,
     strAwayTeamBadge: awayLogoRes.url,
+    backgroundUrl: bgRes.url,
     dateEvent: String(dateEvent).trim(),
     strTime: normalizedTime,
     strTimestamp,
@@ -523,6 +526,7 @@ async function updateMatch(req, res) {
     "strLeagueBadge",
     "strHomeTeamBadge",
     "strAwayTeamBadge",
+    "backgroundUrl",
   ];
 
   const updates = { updatedAt: new Date() };
@@ -583,6 +587,7 @@ async function cleanupUnusedMatchCdnImages(deletedMatch, db) {
         deletedMatch?.strLeagueBadge,
         deletedMatch?.strHomeTeamBadge,
         deletedMatch?.strAwayTeamBadge,
+        deletedMatch?.backgroundUrl,
       ].filter((u) => isCdnUrl(u))
     )
   );
@@ -597,6 +602,7 @@ async function cleanupUnusedMatchCdnImages(deletedMatch, db) {
             { strLeagueBadge: url },
             { strHomeTeamBadge: url },
             { strAwayTeamBadge: url },
+            { backgroundUrl: url },
           ],
         },
         { projection: { _id: 1 } }
