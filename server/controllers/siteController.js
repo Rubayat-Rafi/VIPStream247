@@ -4,6 +4,14 @@ const cache = require("../utils/cache");
 const { pingPresence } = require("../services/presenceService");
 
 const SITE_SETTINGS_TTL_MS = 5 * 60 * 1000;
+const DEFAULT_PRICING_HIGHLIGHTS = [
+  "Monthly Premium Pass: 24/7 Free Customer Support",
+  "Instant Account Activation",
+  "Access to Over 50+ Sports Channels in One Place",
+  "Pay-Per-View (PPV) Events",
+  "No Geo-restriction",
+  "Easy Access",
+];
 
 async function presencePing(req, res) {
   cache.setPrivateNoStore(res);
@@ -43,8 +51,11 @@ async function siteSettings(_req, res) {
     db.collection("site_settings").findOne({ _id: "default" }),
     db.collection("pricingplans").find({}).sort({ order: 1, _id: 1 }).toArray(),
   ]);
-  const pricingPlans =
+  const rawPricingPlans =
     pricingDocs.length > 0 ? pricingDocs : settings?.pricingPlans || [];
+  const pricingPlans = rawPricingPlans.map(
+    ({ monthlyNote, badgeColor, ...rest }) => rest
+  );
   const payload = {
     brand: settings?.brand || "ViaPlayCast",
     tagline: settings?.tagline || "ViaPlayCast Live Sports",
@@ -54,6 +65,26 @@ async function siteSettings(_req, res) {
     showBrandText: Boolean(settings?.showBrandText),
     defaultTheme: settings?.defaultTheme || "dark",
     pricingPlans,
+    pricingContent: {
+      heading: settings?.pricingContent?.heading || "Select plan",
+      description:
+        settings?.pricingContent?.description ||
+        "Watch RODEO, NFL, NCA, MLB, NHL, NBA, SOCCER, FIGHT, RUGBY, RACING, AWARD, COMIC & More!",
+      highlights:
+        Array.isArray(settings?.pricingContent?.highlights) &&
+        settings.pricingContent.highlights.length > 0
+          ? settings.pricingContent.highlights
+          : DEFAULT_PRICING_HIGHLIGHTS,
+      trustLine1:
+        settings?.pricingContent?.trustLine1 ||
+        "Complete this purchase through our partner service - KLIKOMICS",
+      trustLine2:
+        settings?.pricingContent?.trustLine2 ||
+        "No Rebill: One-time payment, no auto-renewal.",
+      trustLine3:
+        settings?.pricingContent?.trustLine3 ||
+        "Instant Activation! Check Your Email Inbox For Stream Access Details.",
+    },
     affiliateConfig: {
       affiliateBase: settings?.affiliateConfig?.affiliateBase || "",
       affiliateM: settings?.affiliateConfig?.affiliateM || "",
@@ -110,8 +141,10 @@ async function listPublicChannels(_req, res) {
     const sources = getNormalizedChannelSources(ch);
     return {
       _id: ch._id,
+      slug: ch.slug || String(ch._id),
       name: ch.name,
       category: ch.category || "all",
+      logoUrl: ch.logoUrl || "",
       serverCount: sources.length,
     };
   });
@@ -122,13 +155,15 @@ async function listPublicChannels(_req, res) {
 async function getPublicChannelDetail(req, res) {
   cache.setPrivateNoStore(res);
   const rawId = String(req.params.id || "").trim();
-  if (!ObjectId.isValid(rawId)) {
-    return res.status(400).json({ error: "Invalid channel ID" });
+  if (!rawId) {
+    return res.status(400).json({ error: "Invalid channel identifier" });
   }
 
-  const ch = await getDb()
-    .collection("channels")
-    .findOne({ _id: new ObjectId(rawId) });
+  const query = ObjectId.isValid(rawId)
+    ? { $or: [{ _id: new ObjectId(rawId) }, { slug: rawId.toLowerCase() }] }
+    : { slug: rawId.toLowerCase() };
+
+  const ch = await getDb().collection("channels").findOne(query);
 
   const isAdmin = req.user?.role === "admin";
   if (!ch || (ch.isHidden && !isAdmin)) {
@@ -145,8 +180,10 @@ async function getPublicChannelDetail(req, res) {
   return res.json({
     channel: {
       _id: ch._id,
+      slug: ch.slug || String(ch._id),
       name: ch.name,
       category: ch.category || "all",
+      logoUrl: ch.logoUrl || "",
       serverCount: sources.length,
       locked: !canAccess,
       sources: canAccess ? sources : [],

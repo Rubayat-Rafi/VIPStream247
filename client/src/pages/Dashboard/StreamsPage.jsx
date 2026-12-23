@@ -12,6 +12,7 @@ const EMPTY_SOURCES = [
 ];
 
 const EMPTY_CHANNEL_SOURCES = [{ label: "Server 1", url: "" }];
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 function toSlug(str) {
   return String(str || "")
@@ -320,11 +321,14 @@ const StreamsPage = () => {
     id: null,
     name: "",
     category: "soccer",
+    logoUrl: "",
+    isHidden: false,
     sources: EMPTY_CHANNEL_SOURCES,
   });
   const [channelsFilter, setChannelsFilter] = useState("");
   const [previewChannel, setPreviewChannel] = useState(null);
   const [deleteChannelTarget, setDeleteChannelTarget] = useState(null);
+  const logoFileInputRef = useRef(null);
 
   useEffect(() => {
     if (!previewChannel) return;
@@ -385,14 +389,52 @@ const StreamsPage = () => {
     },
   });
 
+  const uploadLogoMutation = useMutation({
+    mutationFn: (payload) => axiosSecure.post("/admin/upload-image", payload),
+    onSuccess: (res) => {
+      const url = res?.data?.url || "";
+      if (url) {
+        setChannelForm((p) => ({ ...p, logoUrl: url }));
+        showToast("success", "Channel logo uploaded to CDN!");
+      }
+    },
+    onError: (err) => {
+      showToast("error", err?.response?.data?.error || "Failed to upload logo to CDN.");
+    },
+    onSettled: () => {
+      if (logoFileInputRef.current) logoFileInputRef.current.value = "";
+    },
+  });
+
+  const handleLogoFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      showToast("error", "Logo image must be 5 MB or smaller.");
+      if (logoFileInputRef.current) logoFileInputRef.current.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        uploadLogoMutation.mutate({ dataUrl: reader.result, fileName: file.name });
+      }
+    };
+    reader.onerror = () => showToast("error", "Failed to read the selected image file.");
+    reader.readAsDataURL(file);
+  };
+
   const createChannelMutation = useMutation({
     mutationFn: (payload) => axiosSecure.post("/admin/channels", payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-channels"] });
+      queryClient.invalidateQueries({ queryKey: ["public-channels"] });
       setChannelForm({
         id: null,
         name: "",
         category: sports[0]?.slug || "soccer",
+        logoUrl: "",
+        isHidden: false,
         sources: EMPTY_CHANNEL_SOURCES,
       });
       showToast("success", "Channel added to library!");
@@ -406,10 +448,13 @@ const StreamsPage = () => {
     mutationFn: ({ id, updates }) => axiosSecure.patch(`/admin/channels/${id}`, updates),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-channels"] });
+      queryClient.invalidateQueries({ queryKey: ["public-channels"] });
       setChannelForm({
         id: null,
         name: "",
         category: sports[0]?.slug || "soccer",
+        logoUrl: "",
+        isHidden: false,
         sources: EMPTY_CHANNEL_SOURCES,
       });
       showToast("success", "Channel updated!");
@@ -419,10 +464,27 @@ const StreamsPage = () => {
     },
   });
 
+  const toggleChannelHiddenMutation = useMutation({
+    mutationFn: ({ id, isHidden }) =>
+      axiosSecure.patch(`/admin/channels/${id}`, { isHidden }),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-channels"] });
+      queryClient.invalidateQueries({ queryKey: ["public-channels"] });
+      showToast(
+        "success",
+        vars.isHidden ? "Channel hidden from users." : "Channel is now visible to users."
+      );
+    },
+    onError: (err) => {
+      showToast("error", err?.response?.data?.error || "Failed to update channel visibility.");
+    },
+  });
+
   const deleteChannelMutation = useMutation({
     mutationFn: (id) => axiosSecure.delete(`/admin/channels/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-channels"] });
+      queryClient.invalidateQueries({ queryKey: ["public-channels"] });
       setDeleteChannelTarget(null);
       showToast("success", "Channel deleted.");
     },
@@ -564,6 +626,8 @@ const StreamsPage = () => {
     const payload = {
       name: channelForm.name.trim(),
       category: effectiveChannelCategory || "all",
+      logoUrl: channelForm.logoUrl.trim(),
+      isHidden: Boolean(channelForm.isHidden),
       sources: validSources.map((s, idx) => ({
         label: s.label.trim() || `Server ${idx + 1}`,
         url: s.url.trim(),
@@ -851,6 +915,8 @@ const StreamsPage = () => {
                       id: null,
                       name: "",
                       category: sports[0]?.slug || "soccer",
+                      logoUrl: "",
+                      isHidden: false,
                       sources: EMPTY_CHANNEL_SOURCES,
                     })
                   }
@@ -888,6 +954,64 @@ const StreamsPage = () => {
                   ))}
                 </select>
               </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">Channel Logo (Optional)</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="url"
+                    value={channelForm.logoUrl}
+                    onChange={(e) =>
+                      setChannelForm((p) => ({ ...p, logoUrl: e.target.value }))
+                    }
+                    placeholder="https://cdn.../logo.png or upload"
+                    className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  <input
+                    ref={logoFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleLogoFileChange}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadLogoMutation.isPending}
+                    onClick={() => logoFileInputRef.current?.click()}
+                    className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/5 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    {uploadLogoMutation.isPending ? "Uploading..." : "Upload"}
+                  </button>
+                </div>
+                {channelForm.logoUrl && (
+                  <div className="mt-2 flex items-center gap-2.5">
+                    <img
+                      src={channelForm.logoUrl}
+                      alt="Logo preview"
+                      className="h-9 w-9 rounded-lg object-contain bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 p-0.5"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setChannelForm((p) => ({ ...p, logoUrl: "" }))}
+                      className="text-[11px] font-semibold text-red-400 hover:underline cursor-pointer"
+                    >
+                      Remove logo
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <label className="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={Boolean(channelForm.isHidden)}
+                  onChange={(e) =>
+                    setChannelForm((p) => ({ ...p, isHidden: e.target.checked }))
+                  }
+                  className="h-3.5 w-3.5 rounded accent-[var(--accent)]"
+                />
+                <span>Hide from public Live Channels</span>
+              </label>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -1021,30 +1145,53 @@ const StreamsPage = () => {
                   return (
                     <div
                       key={ch._id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 text-xs"
+                      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 text-xs ${
+                        ch.isHidden ? "opacity-60" : ""
+                      }`}
                     >
-                      <div className="min-w-0 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-slate-900 dark:text-white">{ch.name}</span>
-                          <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                            {catLabel}
-                          </span>
-                          <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
-                            {chSources.length} URL{chSources.length === 1 ? "" : "s"}
-                          </span>
-                        </div>
-                        <div className="space-y-0.5">
-                          {chSources.map((s, i) => (
-                            <div
-                              key={i}
-                              className="text-[11px] text-slate-400 truncate max-w-md"
-                            >
-                              <span className="font-semibold text-slate-500 dark:text-slate-300">
-                                {s.label}:
-                              </span>{" "}
-                              {s.url}
-                            </div>
-                          ))}
+                      <div className="flex items-start gap-3 min-w-0">
+                        {ch.logoUrl ? (
+                          <img
+                            src={ch.logoUrl}
+                            alt={ch.name}
+                            loading="lazy"
+                            className="h-10 w-10 rounded-lg object-contain bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 p-0.5 shrink-0"
+                          />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-white/10 text-[11px] font-bold uppercase text-slate-500 dark:text-slate-300">
+                            {String(ch.name || "TV").slice(0, 2)}
+                          </div>
+                        )}
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {ch.name}
+                            </span>
+                            <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                              {catLabel}
+                            </span>
+                            <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+                              {chSources.length} URL{chSources.length === 1 ? "" : "s"}
+                            </span>
+                            {ch.isHidden && (
+                              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-400">
+                                Hidden
+                              </span>
+                            )}
+                          </div>
+                          <div className="space-y-0.5">
+                            {chSources.map((s, i) => (
+                              <div
+                                key={i}
+                                className="text-[11px] text-slate-400 truncate max-w-md"
+                              >
+                                <span className="font-semibold text-slate-500 dark:text-slate-300">
+                                  {s.label}:
+                                </span>{" "}
+                                {s.url}
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       </div>
 
@@ -1077,11 +1224,30 @@ const StreamsPage = () => {
                         </button>
                         <button
                           type="button"
+                          disabled={toggleChannelHiddenMutation.isPending}
+                          onClick={() =>
+                            toggleChannelHiddenMutation.mutate({
+                              id: ch._id,
+                              isHidden: !ch.isHidden,
+                            })
+                          }
+                          className={`rounded-full border px-3 py-1 text-[11px] font-semibold cursor-pointer ${
+                            ch.isHidden
+                              ? "border-[var(--accent)]/40 text-[var(--accent)] hover:bg-[var(--accent)]/10"
+                              : "border-amber-500/30 text-amber-400 hover:bg-amber-500/10"
+                          }`}
+                        >
+                          {ch.isHidden ? "Show" : "Hide"}
+                        </button>
+                        <button
+                          type="button"
                           onClick={() =>
                             setChannelForm({
                               id: ch._id,
                               name: ch.name,
                               category: ch.category || "all",
+                              logoUrl: ch.logoUrl || "",
+                              isHidden: Boolean(ch.isHidden),
                               sources:
                                 chSources.length > 0 ? chSources : EMPTY_CHANNEL_SOURCES,
                             })

@@ -278,12 +278,12 @@ const Navbar = () => {
                     >
                       Account
                     </Link>
-                    <Link
+                    {/* <Link
                       to="/price"
                       className="block rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
                     >
                       Plans
-                    </Link>
+                    </Link> */}
 
                     <button
                       type="button"

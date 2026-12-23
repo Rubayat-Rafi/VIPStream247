@@ -52,6 +52,23 @@ async function seedInitialData(database) {
     senderEmail: String(process.env.SMTP_SENDER_EMAIL || "support@streamhubmedia.com").trim(),
     expiryReminderDays: String(process.env.SUB_EXPIRY_REMINDER_DAYS || "5,2,1").trim(),
   };
+  const defaultPricingHighlights = [
+    "Monthly Premium Pass: 24/7 Free Customer Support",
+    "Instant Account Activation",
+    "Access to Over 50+ Sports Channels in One Place",
+    "Pay-Per-View (PPV) Events",
+    "No Geo-restriction",
+    "Easy Access",
+  ];
+  const defaultPricingContent = {
+    heading: "Select plan",
+    description:
+      "Watch RODEO, NFL, NCA, MLB, NHL, NBA, SOCCER, FIGHT, RUGBY, RACING, AWARD, COMIC & More!",
+    highlights: defaultPricingHighlights,
+    trustLine1: "Complete this purchase through our partner service - KLIKOMICS",
+    trustLine2: "No Rebill: One-time payment, no auto-renewal.",
+    trustLine3: "Instant Activation! Check Your Email Inbox For Stream Access Details.",
+  };
   if (!existingSettings) {
     await settingsCol.insertOne({
       _id: "default",
@@ -64,6 +81,7 @@ async function seedInitialData(database) {
       defaultTheme: "dark",
       matchDurationHours: 3,
       pricingPlans: [],
+      pricingContent: defaultPricingContent,
       affiliateConfig: defaultAffiliateConfig,
       trialConfig: defaultTrialConfig,
       themeColors: defaultThemeColors,
@@ -80,6 +98,11 @@ async function seedInitialData(database) {
     }
     if (!existingSettings.trialConfig) {
       patch.trialConfig = defaultTrialConfig;
+    }
+    if (!existingSettings.pricingContent) {
+      patch.pricingContent = defaultPricingContent;
+    } else if (!Array.isArray(existingSettings.pricingContent.highlights)) {
+      patch["pricingContent.highlights"] = defaultPricingHighlights;
     }
     if (!existingSettings.themeColors) {
       patch.themeColors = defaultThemeColors;
@@ -107,12 +130,26 @@ async function seedInitialData(database) {
   const existingPlansCount = await pricingCol.estimatedDocumentCount();
   const sourcePlans = existingSettings?.pricingPlans;
   if (existingPlansCount === 0 && Array.isArray(sourcePlans) && sourcePlans.length > 0) {
-    const docs = sourcePlans.map((p, idx) => ({
-      ...p,
-      order: typeof p.order === "number" ? p.order : idx,
-      updatedAt: new Date(),
-    }));
+    const docs = sourcePlans.map((p, idx) => {
+      const { monthlyNote, badgeColor, ...rest } = p || {};
+      return {
+        ...rest,
+        order: typeof rest.order === "number" ? rest.order : idx,
+        updatedAt: new Date(),
+      };
+    });
     await pricingCol.insertMany(docs);
+  }
+
+  // Cleanup legacy monthlyNote / badgeColor fields from existing pricing docs
+  try {
+    await pricingCol.updateMany({}, { $unset: { monthlyNote: "", badgeColor: "" } });
+    await settingsCol.updateOne(
+      { _id: "default", "pricingPlans.0": { $exists: true } },
+      { $unset: { "pricingPlans.$[].monthlyNote": "", "pricingPlans.$[].badgeColor": "" } }
+    );
+  } catch {
+    // Non-fatal
   }
 }
 
@@ -143,6 +180,7 @@ async function connectMongo() {
     db.collection("notifications").createIndex({ createdAt: -1 }),
     db.collection("notifications").createIndex({ read: 1 }),
     db.collection("channels").createIndex({ name: 1 }),
+    db.collection("channels").createIndex({ slug: 1 }),
     db.collection("guest_trials").createIndex({ deviceId: 1 }),
     db.collection("guest_trials").createIndex({ ipHash: 1 }),
   ]);
@@ -182,6 +220,39 @@ async function connectMongo() {
     const toDelete = dupes.flatMap((d) => d.ids.slice(1));
     if (toDelete.length > 0) {
       await db.collection("sessions").deleteMany({ _id: { $in: toDelete } });
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  // Backfill missing slugs on existing channels
+  try {
+    const missingSlugChannels = await db
+      .collection("channels")
+      .find({ $or: [{ slug: { $exists: false } }, { slug: "" }, { slug: null }] })
+      .toArray();
+    if (missingSlugChannels.length > 0) {
+      const existingDocs = await db
+        .collection("channels")
+        .find({ slug: { $exists: true, $ne: "" } }, { projection: { slug: 1 } })
+        .toArray();
+      const usedSlugs = new Set(existingDocs.map((d) => String(d.slug).toLowerCase()));
+      for (const ch of missingSlugChannels) {
+        const base =
+          String(ch.name || "channel")
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "") || "channel";
+        let candidate = base;
+        let n = 2;
+        while (usedSlugs.has(candidate)) {
+          candidate = `${base}-${n++}`;
+        }
+        usedSlugs.add(candidate);
+        await db
+          .collection("channels")
+          .updateOne({ _id: ch._id }, { $set: { slug: candidate } });
+      }
     }
   } catch {
     // Non-fatal

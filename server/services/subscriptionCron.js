@@ -32,6 +32,35 @@ async function expireDueSubscriptions(now = new Date()) {
   try {
     const db = getDb();
     const users = db.collection("users");
+
+    const expiringWithConnections = await users
+      .find(
+        {
+          hasPass: true,
+          planExpiresAt: { $lte: now },
+          "deviceConnection.0": { $exists: true },
+        },
+        { projection: { _id: 1, email: 1, deviceConnection: 1 } }
+      )
+      .toArray();
+
+    for (const u of expiringWithConnections) {
+      const sharedEmails = (u.deviceConnection || [])
+        .map((d) => d?.sharedEmail)
+        .filter(Boolean)
+        .map((e) => String(e).toLowerCase());
+      if (sharedEmails.length > 0) {
+        await users.updateMany(
+          { email: { $in: sharedEmails } },
+          { $pull: { deviceConnection: { mainEmail: u.email } } }
+        );
+      }
+      await users.updateOne(
+        { _id: u._id },
+        { $set: { deviceConnection: [] } }
+      );
+    }
+
     const result = await users.updateMany(
       {
         hasPass: true,

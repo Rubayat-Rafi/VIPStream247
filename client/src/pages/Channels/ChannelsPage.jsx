@@ -8,6 +8,28 @@ import { useAxiosSecure } from "../../hooks/useAxiosSecure";
 import { usePageMeta } from "../../hooks/usePageMeta";
 import { useSiteSettings } from "../../hooks/useSiteSettings";
 
+function ChannelLogo({ logoUrl, name, sizeClass = "h-7 w-7", textClass = "text-[9px]" }) {
+  const [failed, setFailed] = useState(false);
+  if (logoUrl && !failed) {
+    return (
+      <img
+        src={logoUrl}
+        alt={name}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className={`${sizeClass} rounded-lg object-contain bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 p-0.5 shrink-0`}
+      />
+    );
+  }
+  return (
+    <div
+      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 ${textClass} font-bold uppercase text-slate-500 dark:text-slate-300`}
+    >
+      {String(name || "TV").slice(0, 2)}
+    </div>
+  );
+}
+
 const ChannelsPage = () => {
   const { user } = useApp();
   const axiosPublic = useAxiosPublic();
@@ -53,21 +75,32 @@ const ChannelsPage = () => {
     });
   }, [channels, selectedCategory, search, sportNameBySlug]);
 
-  const requestedId = searchParams.get("channel") || "";
+  const requestedParam = (searchParams.get("channel") || "").trim();
   const activeChannelMeta =
-    filteredChannels.find((c) => String(c._id) === requestedId) ||
-    channels.find((c) => String(c._id) === requestedId) ||
+    filteredChannels.find(
+      (c) => c.slug === requestedParam || String(c._id) === requestedParam
+    ) ||
+    channels.find(
+      (c) => c.slug === requestedParam || String(c._id) === requestedParam
+    ) ||
     filteredChannels[0] ||
     null;
-  const activeChannelId = activeChannelMeta?._id ? String(activeChannelMeta._id) : "";
+  const activeChannelSlug = activeChannelMeta
+    ? activeChannelMeta.slug || String(activeChannelMeta._id)
+    : "";
 
   const { data: detailData, isLoading: isLoadingDetail } = useQuery({
-    queryKey: ["public-channel-detail", activeChannelId, Boolean(user?.id), Boolean(user?.hasPass)],
+    queryKey: [
+      "public-channel-detail",
+      activeChannelSlug,
+      Boolean(user?.id),
+      Boolean(user?.hasPass),
+    ],
     queryFn: async () => {
       const client = user ? axiosSecure : axiosPublic;
-      return (await client.get(`/channels/${activeChannelId}`)).data?.channel || null;
+      return (await client.get(`/channels/${activeChannelSlug}`)).data?.channel || null;
     },
-    enabled: Boolean(activeChannelId),
+    enabled: Boolean(activeChannelSlug),
   });
 
   const sources = detailData?.sources || [];
@@ -76,12 +109,12 @@ const ChannelsPage = () => {
   const activeUrl = activeSource?.url || "";
   const isDirectVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(activeUrl);
 
-  const handleSelectChannel = (id) => {
+  const handleSelectChannel = (slugOrId) => {
     setServerIdx(0);
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        next.set("channel", String(id));
+        next.set("channel", String(slugOrId));
         return next;
       },
       { replace: true }
@@ -90,14 +123,14 @@ const ChannelsPage = () => {
 
   return (
     <Container>
-      <div className="py-6 sm:py-8 space-y-6">
+      <div className="py-4 sm:py-6 space-y-4">
         {/* Header & Search */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
               Live Channels
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
               Select any channel below to start watching live.
             </p>
           </div>
@@ -105,7 +138,7 @@ const ChannelsPage = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search channels..."
-            className="md:w-64 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-2 text-xs text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+            className="md:w-60 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-3.5 py-1.5 text-[11px] text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
 
@@ -116,12 +149,12 @@ const ChannelsPage = () => {
               e.currentTarget.scrollLeft += e.deltaY;
             }
           }}
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-center gap-1.5"
         >
           <button
             type="button"
             onClick={() => setSelectedCategory("all")}
-            className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+            className={`whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
               selectedCategory === "all"
                 ? "bg-[var(--accent)] text-slate-950 font-bold"
                 : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/60"
@@ -134,7 +167,7 @@ const ChannelsPage = () => {
               key={s.slug}
               type="button"
               onClick={() => setSelectedCategory(s.slug)}
-              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+              className={`whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
                 selectedCategory === s.slug
                   ? "bg-[var(--accent)] text-slate-950 font-bold"
                   : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/60"
@@ -146,45 +179,45 @@ const ChannelsPage = () => {
         </div>
 
         {/* Main 2-Column Layout: Player Stage + Channel List */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           {/* Player Stage */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="lg:col-span-2 space-y-3">
             <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#070b12] border border-slate-200 dark:border-white/10 shadow-2xl">
-              {isLoadingList || (activeChannelId && isLoadingDetail) ? (
+              {isLoadingList || (activeChannelSlug && isLoadingDetail) ? (
                 <div className="h-full w-full flex flex-col items-center justify-center gap-3 animate-pulse bg-[#0b101b]">
-                  <div className="h-12 w-12 rounded-full bg-white/10" />
-                  <div className="h-3 w-36 rounded bg-white/10" />
+                  <div className="h-10 w-10 rounded-full bg-white/10" />
+                  <div className="h-2.5 w-32 rounded bg-white/10" />
                 </div>
               ) : !activeChannelMeta ? (
                 <div className="h-full w-full flex items-center justify-center text-xs text-slate-400 px-4 text-center">
                   No channels available right now.
                 </div>
               ) : detailData?.locked ? (
-                <div className="h-full w-full flex flex-col items-center justify-center gap-4 px-6 text-center bg-gradient-to-b from-[#0d1422] to-[#070b12]">
-                  <div className="rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/30 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                <div className="h-full w-full flex flex-col items-center justify-center gap-3 px-6 text-center bg-gradient-to-b from-[#0d1422] to-[#070b12]">
+                  <div className="rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/30 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
                     Premium Channel
                   </div>
-                  <h2 className="text-lg sm:text-xl font-extrabold text-white">
+                  <h2 className="text-base sm:text-lg font-extrabold text-white">
                     {detailData.name}
                   </h2>
-                  <p className="max-w-md text-xs sm:text-sm text-slate-300">
+                  <p className="max-w-md text-xs text-slate-300">
                     {user
                       ? "Your account needs an active pass to watch live TV channels."
                       : "Sign in or get a pass to watch 24/7 live channels in HD."}
                   </p>
-                  <div className="flex flex-wrap items-center justify-center gap-3">
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
                     <Link
                       to="/price"
-                      className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-xs font-bold text-slate-950 transition-colors"
+                      className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-2 text-[11px] font-bold text-slate-950 transition-colors"
                     >
                       Get a Pass
                     </Link>
                     {!user && (
                       <Link
                         to={`/auth/login?next=${encodeURIComponent(
-                          `/channels?channel=${activeChannelId}`
+                          `/channels?channel=${activeChannelSlug}`
                         )}`}
-                        className="rounded-full border border-white/20 hover:border-white/40 px-5 py-2.5 text-xs font-semibold text-white transition-colors"
+                        className="rounded-full border border-white/20 hover:border-white/40 px-4 py-2 text-[11px] font-semibold text-white transition-colors"
                       >
                         Sign in
                       </Link>
@@ -220,25 +253,32 @@ const ChannelsPage = () => {
 
             {/* Active Channel Info & Server Switcher */}
             {activeChannelMeta && (
-              <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
-                  <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+                  <ChannelLogo
+                    key={detailData?.logoUrl || activeChannelMeta.logoUrl || activeChannelMeta._id}
+                    logoUrl={detailData?.logoUrl || activeChannelMeta.logoUrl}
+                    name={activeChannelMeta.name}
+                    sizeClass="h-8 w-8"
+                    textClass="text-[10px]"
+                  />
+                  <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
+                  <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
                     {activeChannelMeta.name}
                   </span>
-                  <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                  <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
                     {sportNameBySlug.get(activeChannelMeta.category) || activeChannelMeta.category}
                   </span>
                 </div>
 
                 {!detailData?.locked && sources.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {sources.map((s, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => setServerIdx(idx)}
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                        className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                           safeServerIdx === idx
                             ? "bg-[var(--accent)] text-slate-950"
                             : "border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[var(--accent)]"
@@ -255,7 +295,7 @@ const ChannelsPage = () => {
 
           {/* Channel List */}
           <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden h-fit">
-            <div className="border-b border-slate-200 dark:border-white/10 px-4 py-3 text-sm font-bold text-slate-900 dark:text-white">
+            <div className="border-b border-slate-200 dark:border-white/10 px-4 py-2.5 text-xs font-bold text-slate-900 dark:text-white">
               Channels ({filteredChannels.length})
             </div>
 
@@ -264,42 +304,71 @@ const ChannelsPage = () => {
                 [1, 2, 3, 4, 5, 6].map((n) => (
                   <div
                     key={n}
-                    className="flex items-center justify-between gap-3 px-4 py-3 animate-pulse"
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 animate-pulse"
                   >
-                    <div className="space-y-1.5">
-                      <div className="h-3.5 w-32 rounded bg-slate-200 dark:bg-white/10" />
-                      <div className="h-2.5 w-20 rounded bg-slate-200 dark:bg-white/10" />
+                    <div className="space-y-1">
+                      <div className="h-3 w-28 rounded bg-slate-200 dark:bg-white/10" />
+                      <div className="h-2.5 w-16 rounded bg-slate-200 dark:bg-white/10" />
                     </div>
                     <div className="h-5 w-14 rounded-full bg-slate-200 dark:bg-white/10" />
                   </div>
                 ))
               ) : filteredChannels.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-400">
+                <div className="p-5 text-center text-[11px] text-slate-400">
                   No channels match your filter.
                 </div>
               ) : (
                 filteredChannels.map((ch) => {
-                  const isActive = String(ch._id) === activeChannelId;
+                  const chSlug = ch.slug || String(ch._id);
+                  const isActive = chSlug === activeChannelSlug;
                   const catLabel = sportNameBySlug.get(ch.category) || ch.category;
                   return (
-                    <button
+                    <div
                       key={ch._id}
-                      type="button"
-                      onClick={() => handleSelectChannel(ch._id)}
-                      className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left text-xs transition-colors cursor-pointer ${
+                      onClick={() => handleSelectChannel(chSlug)}
+                      className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                         isActive
-                          ? "bg-[var(--accent)]/15 text-[var(--accent)]"
-                          : "hover:bg-slate-50 dark:hover:bg-white/[0.03] text-slate-700 dark:text-slate-200"
+                          ? "bg-[var(--accent)]/12"
+                          : "hover:bg-slate-50 dark:hover:bg-white/[0.03]"
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="font-semibold truncate">{ch.name}</div>
-                        <div className="text-[11px] text-slate-400">{catLabel}</div>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <ChannelLogo
+                          logoUrl={ch.logoUrl}
+                          name={ch.name}
+                          sizeClass="h-7 w-7"
+                          textClass="text-[9px]"
+                        />
+                        <div className="min-w-0">
+                          <div
+                            className={`text-[11px] font-semibold truncate ${
+                              isActive
+                                ? "text-[var(--accent)]"
+                                : "text-slate-800 dark:text-slate-100"
+                            }`}
+                          >
+                            {ch.name}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {catLabel}
+                          </div>
+                        </div>
                       </div>
-                      <span className="shrink-0 rounded-full bg-slate-100 dark:bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-300">
-                        {ch.serverCount} srv
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectChannel(chSlug);
+                        }}
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
+                          isActive
+                            ? "bg-[var(--accent)] text-slate-950"
+                            : "border border-[var(--accent)]/40 text-[var(--accent)] hover:bg-[var(--accent)]/15"
+                        }`}
+                      >
+                        {isActive ? "Watching" : "Watch"}
+                      </button>
+                    </div>
                   );
                 })
               )}

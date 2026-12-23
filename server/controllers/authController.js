@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { getDb, hashPassword, verifyPassword } = require("../db/mongo");
 const { signJwt, verifyJwt } = require("../utils/jwt");
+const { buildResolvedUser } = require("../middleware/authMiddleware");
 const { recordNotification } = require("../services/presenceService");
 const {
   getBrandConfig,
@@ -61,19 +62,11 @@ async function login(req, res) {
     { upsert: true }
   );
 
+  const resolvedUser = await buildResolvedUser(db, user);
+
   return res.json({
     token,
-    user: {
-      id: String(user._id),
-      email: user.email,
-      name: user.name,
-      role: user.role || "user",
-      hasPass: isPassActive(user),
-      isExpired: isPassExpired(user),
-      isSuspended: Boolean(user.isSuspended),
-      plan: user.plan || "Free",
-      planExpiresAt: user.planExpiresAt || null,
-    },
+    user: resolvedUser,
   });
 }
 
@@ -144,6 +137,10 @@ async function register(req, res) {
       isSuspended: false,
       plan: newUserDoc.plan,
       planExpiresAt: null,
+      deviceLimit: 0,
+      deviceConnection: [],
+      isSharedAccess: false,
+      sharedBy: null,
     },
   });
 }
@@ -301,19 +298,11 @@ async function updateProfile(req, res) {
     return res.status(404).json({ error: "User not found" });
   }
 
+  const resolvedUser = await buildResolvedUser(db, updated);
+
   return res.json({
     ok: true,
-    user: {
-      id: String(updated._id),
-      email: updated.email,
-      name: updated.name,
-      role: updated.role || "user",
-      hasPass: isPassActive(updated),
-      isExpired: isPassExpired(updated),
-      isSuspended: Boolean(updated.isSuspended),
-      plan: updated.plan || "Free",
-      planExpiresAt: updated.planExpiresAt || null,
-    },
+    user: resolvedUser,
   });
 }
 
@@ -347,6 +336,122 @@ async function changePassword(req, res) {
   return res.json({ ok: true, message: "Password updated successfully." });
 }
 
+async function addSharedDevice(req, res) {
+  const sharedEmail = String(req.body?.email || "").trim().toLowerCase();
+  if (!sharedEmail || !EMAIL_RE.test(sharedEmail)) {
+    return res.status(400).json({ error: "Please enter a valid email address." });
+  }
+  if (sharedEmail === req.user.email) {
+    return res.status(400).json({ error: "You cannot add your own email." });
+  }
+
+  const db = getDb();
+  const usersCol = db.collection("users");
+  const now = new Date();
+  const mainUser = await usersCol.findOne({ email: req.user.email });
+  const ownActive = Boolean(
+    mainUser &&
+      mainUser.hasPass &&
+      (!mainUser.planExpiresAt || new Date(mainUser.planExpiresAt) > now)
+  );
+  if (!ownActive) {
+    return res
+      .status(403)
+      .json({ error: "An active subscription is required to share devices." });
+  }
+
+  const limit = Math.max(1, Number(mainUser.deviceLimit) || 1);
+  const maxShared = Math.max(0, limit - 1);
+  if (maxShared === 0) {
+    return res.status(400).json({
+      error: "Your current plan only supports 1 device. Upgrade to share with more devices.",
+    });
+  }
+
+  const sharedEntries = (Array.isArray(mainUser.deviceConnection)
+    ? mainUser.deviceConnection
+    : []
+  ).filter((d) => d && d.sharedEmail);
+
+  if (sharedEntries.some((d) => String(d.sharedEmail).toLowerCase() === sharedEmail)) {
+    return res.status(400).json({ error: "This email is already added to your devices." });
+  }
+
+  if (sharedEntries.length >= maxShared) {
+    return res.status(400).json({
+      error: `Device limit reached (${limit} total devices including you).`,
+    });
+  }
+
+  const targetUser = await usersCol.findOne({ email: sharedEmail });
+  if (!targetUser) {
+    return res.status(404).json({
+      error: "No registered account found with that email. Ask them to sign up first.",
+    });
+  }
+  if (targetUser.isSuspended) {
+    return res.status(400).json({ error: "That account is suspended." });
+  }
+
+  const alreadyLinked = (Array.isArray(targetUser.deviceConnection)
+    ? targetUser.deviceConnection
+    : []
+  ).some((d) => d && d.mainEmail);
+  if (alreadyLinked) {
+    return res
+      .status(400)
+      .json({ error: "This account is already linked to another shared subscription." });
+  }
+
+  const entryTime = new Date();
+  await Promise.all([
+    usersCol.updateOne(
+      { _id: mainUser._id },
+      { $push: { deviceConnection: { sharedEmail, createdAt: entryTime } } }
+    ),
+    usersCol.updateOne(
+      { _id: targetUser._id },
+      { $push: { deviceConnection: { mainEmail: mainUser.email, createdAt: entryTime } } }
+    ),
+  ]);
+
+  const updatedMain = await usersCol.findOne({ _id: mainUser._id });
+  return res.status(201).json({
+    ok: true,
+    message: "Device added successfully.",
+    user: await buildResolvedUser(db, updatedMain),
+  });
+}
+
+async function removeSharedDevice(req, res) {
+  const sharedEmail = String(req.body?.email || req.query?.email || "")
+    .trim()
+    .toLowerCase();
+  if (!sharedEmail) {
+    return res.status(400).json({ error: "Email is required" });
+  }
+
+  const db = getDb();
+  const usersCol = db.collection("users");
+  await Promise.all([
+    usersCol.updateOne(
+      { email: req.user.email },
+      { $pull: { deviceConnection: { sharedEmail } } }
+    ),
+    usersCol.updateOne(
+      { email: sharedEmail },
+      { $pull: { deviceConnection: { mainEmail: req.user.email } } }
+    ),
+  ]);
+
+  const updatedMain = await usersCol.findOne({ email: req.user.email });
+  return res.json({
+    ok: true,
+    message: "Device removed.",
+    user: updatedMain ? await buildResolvedUser(db, updatedMain) : null,
+  });
+}
+
 module.exports = {
   me,
   login,
@@ -357,4 +462,6 @@ module.exports = {
   resetPassword,
   updateProfile,
   changePassword,
+  addSharedDevice,
+  removeSharedDevice,
 };

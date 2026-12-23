@@ -136,11 +136,17 @@ async function offerWebhook(req, res) {
 
     const now = new Date();
     const durationDays = Number(matchedPlan.durationDays) || 30;
-    const baseMs =
+    const isCurrentlyActive = Boolean(
       user.hasPass && user.planExpiresAt && new Date(user.planExpiresAt) > now
-        ? new Date(user.planExpiresAt).getTime()
-        : now.getTime();
+    );
+    const baseMs = isCurrentlyActive
+      ? new Date(user.planExpiresAt).getTime()
+      : now.getTime();
     const newExpiresAt = new Date(baseMs + durationDays * 24 * 60 * 60 * 1000);
+    const incomingDeviceLimit = Math.max(1, Number(matchedPlan.deviceLimit) || 1);
+    const deviceLimit = isCurrentlyActive
+      ? Math.max(Number(user.deviceLimit) || 1, incomingDeviceLimit)
+      : incomingDeviceLimit;
     const finalAmount =
       amount !== undefined && amount !== null && Number.isFinite(Number(amount))
         ? Number(amount)
@@ -166,6 +172,7 @@ async function offerWebhook(req, res) {
         hasPass: true,
         plan: matchedPlan.name,
         planExpiresAt: newExpiresAt,
+        deviceLimit,
         notifiedDaysLeft: [],
         updatedAt: now,
       },
@@ -196,6 +203,7 @@ async function offerWebhook(req, res) {
         ...matchedPlan,
         offerPrice: finalAmount,
         duration: durationDays,
+        deviceLimit,
       },
       newExpiresAt
     ).catch((err) => {

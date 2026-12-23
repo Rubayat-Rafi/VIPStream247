@@ -816,6 +816,79 @@ async function listUsers(req, res) {
   });
 }
 
+async function cleanupSharedConnections(db, userDoc) {
+  if (!userDoc || !Array.isArray(userDoc.deviceConnection) || userDoc.deviceConnection.length === 0) {
+    return;
+  }
+  const usersCol = db.collection("users");
+  const ownerEmail = String(userDoc.email || "").trim().toLowerCase();
+  if (!ownerEmail) return;
+
+  const sharedEmails = userDoc.deviceConnection
+    .map((d) => d?.sharedEmail)
+    .filter(Boolean)
+    .map((e) => String(e).trim().toLowerCase());
+  if (sharedEmails.length > 0) {
+    await usersCol.updateMany(
+      { email: { $in: sharedEmails } },
+      { $pull: { deviceConnection: { mainEmail: ownerEmail } } }
+    );
+  }
+
+  const mainEmails = userDoc.deviceConnection
+    .map((d) => d?.mainEmail)
+    .filter(Boolean)
+    .map((e) => String(e).trim().toLowerCase());
+  if (mainEmails.length > 0) {
+    await usersCol.updateMany(
+      { email: { $in: mainEmails } },
+      { $pull: { deviceConnection: { sharedEmail: ownerEmail } } }
+    );
+  }
+}
+
+async function findPricingPlanByName(db, planName) {
+  const clean = String(planName || "").trim();
+  if (!clean) return null;
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const fromCol = await db.collection("pricingplans").findOne({
+    $or: [
+      { name: { $regex: new RegExp(`^${escaped}$`, "i") } },
+      { id: { $regex: new RegExp(`^${escaped}$`, "i") } },
+    ],
+  });
+  if (fromCol) return fromCol;
+
+  const settings = await db
+    .collection("site_settings")
+    .findOne({ _id: "default" }, { projection: { pricingPlans: 1 } });
+  const list = Array.isArray(settings?.pricingPlans) ? settings.pricingPlans : [];
+  return (
+    list.find(
+      (p) =>
+        String(p?.name || "").trim().toLowerCase() === clean.toLowerCase() ||
+        String(p?.id || "").trim().toLowerCase() === clean.toLowerCase()
+    ) || null
+  );
+}
+
+async function sendSubscriptionEmailSafe(user, planObj, expiresAt) {
+  try {
+    const res = await sendSubscriptionEmail(user, planObj, expiresAt);
+    if (!res) {
+      return {
+        emailSent: false,
+        emailError: "Brevo API key is not configured in Settings or server/.env",
+      };
+    }
+    return { emailSent: true, emailError: null };
+  } catch (err) {
+    const msg = err?.response?.body?.message || err?.message || "Failed to send email";
+    console.error("Brevo subscription email error:", msg);
+    return { emailSent: false, emailError: msg };
+  }
+}
+
 async function createUserByAdmin(req, res) {
   const {
     name,
@@ -824,10 +897,12 @@ async function createUserByAdmin(req, res) {
     role,
     hasPass,
     plan,
+    deviceLimit,
     durationDays,
     planExpiresAt,
     isSuspended,
     notes,
+    amount,
   } = req.body || {};
 
   const normalizedEmail = String(email || "").trim().toLowerCase();
@@ -838,13 +913,15 @@ async function createUserByAdmin(req, res) {
     return res.status(400).json({ error: "Password must be 6–128 characters" });
   }
 
-  const usersCol = getDb().collection("users");
+  const db = getDb();
+  const usersCol = db.collection("users");
   const exists = await usersCol.findOne({ email: normalizedEmail });
   if (exists) {
     return res.status(409).json({ error: "An account with this email already exists" });
   }
 
   const activePass = Boolean(hasPass);
+  const finalPlanName = activePass ? String(plan || "1 Month Pass").trim() : "Free";
   const expiry = resolvePlanExpiry({
     hasPass: activePass,
     durationDays,
@@ -852,21 +929,62 @@ async function createUserByAdmin(req, res) {
     existing: null,
   });
 
+  let resolvedDeviceLimit = 0;
+  if (activePass) {
+    const parsedLimit = Number(deviceLimit);
+    if (Number.isFinite(parsedLimit) && parsedLimit >= 1) {
+      resolvedDeviceLimit = Math.round(parsedLimit);
+    } else {
+      const matchedPlan = await db
+        .collection("pricingplans")
+        .findOne({ name: finalPlanName });
+      resolvedDeviceLimit = Math.max(1, Number(matchedPlan?.deviceLimit) || 1);
+    }
+  }
+
+  const matchedCreatePlan = activePass
+    ? await findPricingPlanByName(db, finalPlanName)
+    : null;
+  const parsedCreateAmount = Number(amount);
+  const resolvedCreateAmount =
+    amount !== undefined && amount !== "" && Number.isFinite(parsedCreateAmount)
+      ? Math.max(0, parsedCreateAmount)
+      : Number(matchedCreatePlan?.price ?? matchedCreatePlan?.offerPrice ?? 0) || 0;
+  const nowCreate = new Date();
+  const initialRevenues =
+    activePass && resolvedCreateAmount > 0
+      ? [
+          {
+            amount: resolvedCreateAmount,
+            currency: "USD",
+            date: nowCreate,
+            plan: finalPlanName,
+            planId: matchedCreatePlan?.id || "",
+            transactionId: `ADMIN-${nowCreate.getTime()}`,
+            grantedBy: "admin",
+          },
+        ]
+      : [];
+
   const doc = {
     email: normalizedEmail,
     name: String(name || "").trim() || normalizedEmail.split("@")[0],
     passwordHash: hashPassword(String(password)),
     role: role === "admin" ? "admin" : "user",
     hasPass: activePass,
-    plan: activePass ? String(plan || "1 Month Pass").trim() : "Free",
+    plan: finalPlanName,
     planExpiresAt: expiry,
+    deviceLimit: resolvedDeviceLimit,
+    deviceConnection: [],
+    revenues: initialRevenues,
     isSuspended: Boolean(isSuspended),
     notes: String(notes || "").trim(),
-    createdAt: new Date(),
-    updatedAt: new Date(),
+    createdAt: nowCreate,
+    updatedAt: nowCreate,
   };
 
   const result = await usersCol.insertOne(doc);
+  let emailStatus = { emailSent: false, emailError: null };
   if (activePass) {
     await recordNotification(getDb(), {
       type: "subscribed",
@@ -874,9 +992,29 @@ async function createUserByAdmin(req, res) {
       message: `${doc.name} (${doc.email}) is now subscribed to ${doc.plan}.`,
       meta: { email: doc.email, plan: doc.plan },
     });
+    const effectiveDuration =
+      Number(durationDays) ||
+      Number(matchedCreatePlan?.durationDays) ||
+      (expiry
+        ? Math.max(1, Math.round((new Date(expiry).getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
+        : 30);
+    emailStatus = await sendSubscriptionEmailSafe(
+      doc,
+      {
+        name: doc.plan,
+        duration: effectiveDuration,
+        offerPrice: resolvedCreateAmount,
+        regularPrice: matchedCreatePlan?.originalPrice ?? matchedCreatePlan?.regularPrice ?? null,
+        deviceLimit: resolvedDeviceLimit,
+      },
+      expiry
+    );
   }
   const { passwordHash: _pw, ...safeUser } = doc;
-  return res.status(201).json({ user: { ...safeUser, _id: result.insertedId } });
+  return res.status(201).json({
+    user: { ...safeUser, _id: result.insertedId },
+    ...(activePass ? emailStatus : {}),
+  });
 }
 
 async function updateUserAccess(req, res) {
@@ -894,11 +1032,13 @@ async function updateUserAccess(req, res) {
     password,
     hasPass,
     plan,
+    deviceLimit,
     role,
     durationDays,
     planExpiresAt,
     isSuspended,
     notes,
+    amount,
   } = req.body || {};
 
   const isSelf = String(objId) === String(req.user?.id || "");
@@ -945,33 +1085,103 @@ async function updateUserAccess(req, res) {
         existing,
       });
       updates.notifiedDaysLeft = [];
+      if (deviceLimit !== undefined && deviceLimit !== "") {
+        const parsedLimit = Number(deviceLimit);
+        if (Number.isFinite(parsedLimit) && parsedLimit >= 1) {
+          updates.deviceLimit = Math.round(parsedLimit);
+        }
+      } else if (!existing.deviceLimit) {
+        const targetPlanName = updates.plan || existing.plan;
+        const matchedPlan = await db
+          .collection("pricingplans")
+          .findOne({ name: targetPlanName });
+        updates.deviceLimit = Math.max(1, Number(matchedPlan?.deviceLimit) || 1);
+      }
     }
   } else if (hasPass === false) {
     updates.planExpiresAt = null;
+    updates.deviceLimit = 0;
+    updates.deviceConnection = [];
     if (plan === undefined) updates.plan = "Free";
+  } else if (deviceLimit !== undefined && deviceLimit !== "") {
+    const parsedLimit = Number(deviceLimit);
+    if (Number.isFinite(parsedLimit) && parsedLimit >= 1) {
+      updates.deviceLimit = Math.round(parsedLimit);
+    }
+  }
+
+  const isNewOrPlanChange =
+    hasPass === true &&
+    (!existing.hasPass || (updates.plan && updates.plan !== existing.plan));
+  const targetPlanForRev = updates.plan || existing.plan || "Custom Pass";
+  const matchedUpdatePlan = isNewOrPlanChange
+    ? await findPricingPlanByName(db, targetPlanForRev)
+    : null;
+  const parsedUpdateAmount = Number(amount);
+  const resolvedUpdateAmount =
+    amount !== undefined && amount !== "" && Number.isFinite(parsedUpdateAmount)
+      ? Math.max(0, parsedUpdateAmount)
+      : Number(matchedUpdatePlan?.price ?? matchedUpdatePlan?.offerPrice ?? 0) || 0;
+  const shouldPushRevenue = isNewOrPlanChange && resolvedUpdateAmount > 0;
+  const updateOps = { $set: updates };
+  if (shouldPushRevenue) {
+    const nowRev = new Date();
+    updateOps.$push = {
+      revenues: {
+        amount: resolvedUpdateAmount,
+        currency: "USD",
+        date: nowRev,
+        plan: targetPlanForRev,
+        planId: matchedUpdatePlan?.id || "",
+        transactionId: `ADMIN-${nowRev.getTime()}`,
+        grantedBy: "admin",
+      },
+    };
   }
 
   const result = await usersCol.findOneAndUpdate(
     { _id: objId },
-    { $set: updates },
+    updateOps,
     { returnDocument: "after", projection: { passwordHash: 0 } }
   );
+
+  if (hasPass === false || isSuspended === true) {
+    await cleanupSharedConnections(db, existing);
+  }
 
   if (isSuspended === true || updates.passwordHash || updates.email) {
     await db.collection("sessions").deleteMany({
       email: { $in: [existing.email, updates.email || existing.email] },
     });
   }
-  if (hasPass === true && !existing.hasPass) {
+  let emailStatus = {};
+  if (isNewOrPlanChange) {
     await recordNotification(db, {
       type: "subscribed",
       title: "Subscription Activated",
       message: `${result.name || result.email} (${result.email}) subscribed to ${result.plan}.`,
       meta: { email: result.email, plan: result.plan },
     });
+    const effectiveDuration =
+      Number(durationDays) ||
+      Number(matchedUpdatePlan?.durationDays) ||
+      (result.planExpiresAt
+        ? Math.max(1, Math.round((new Date(result.planExpiresAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
+        : 30);
+    emailStatus = await sendSubscriptionEmailSafe(
+      result,
+      {
+        name: result.plan,
+        duration: effectiveDuration,
+        offerPrice: resolvedUpdateAmount,
+        regularPrice: matchedUpdatePlan?.originalPrice ?? matchedUpdatePlan?.regularPrice ?? null,
+        deviceLimit: result.deviceLimit || 1,
+      },
+      result.planExpiresAt
+    );
   }
 
-  return res.json({ user: result });
+  return res.json({ user: result, ...emailStatus });
 }
 
 async function deleteUser(req, res) {
@@ -986,25 +1196,38 @@ async function deleteUser(req, res) {
   const deleted = await db.collection("users").findOneAndDelete({ _id: objId });
   if (!deleted) return res.status(404).json({ error: "User not found" });
 
-  await db.collection("sessions").deleteMany({ email: deleted.email });
+  await Promise.all([
+    db.collection("sessions").deleteMany({ email: deleted.email }),
+    cleanupSharedConnections(db, deleted),
+  ]);
   return res.json({ ok: true });
 }
 
 async function grantSubscriptionByEmail(req, res) {
-  const { email, plan, durationDays, planExpiresAt } = req.body || {};
+  const { email, plan, deviceLimit, durationDays, planExpiresAt, amount } = req.body || {};
   const normalizedEmail = String(email || "").trim().toLowerCase();
   if (!normalizedEmail) {
     return res.status(400).json({ error: "User email is required" });
   }
 
-  const usersCol = getDb().collection("users");
+  const db = getDb();
+  const usersCol = db.collection("users");
   const existing = await usersCol.findOne(
     { email: normalizedEmail },
-    { projection: { hasPass: 1, planExpiresAt: 1 } }
+    { projection: { hasPass: 1, planExpiresAt: 1, deviceLimit: 1 } }
   );
   if (!existing) {
     return res.status(404).json({ error: `No user found with email ${normalizedEmail}` });
   }
+
+  const targetPlanName = String(plan || "1 Month Pass").trim();
+  const matchedPlan = await findPricingPlanByName(db, targetPlanName);
+
+  const parsedLimit = Number(deviceLimit);
+  const resolvedDeviceLimit =
+    Number.isFinite(parsedLimit) && parsedLimit >= 1
+      ? Math.round(parsedLimit)
+      : Math.max(1, Number(matchedPlan?.deviceLimit) || 1);
 
   const finalExpiry = resolvePlanExpiry({
     hasPass: true,
@@ -1013,30 +1236,46 @@ async function grantSubscriptionByEmail(req, res) {
     existing,
   });
 
+  const parsedAmount = Number(amount);
+  const resolvedAmount =
+    amount !== undefined && amount !== "" && Number.isFinite(parsedAmount)
+      ? Math.max(0, parsedAmount)
+      : Number(matchedPlan?.price ?? matchedPlan?.offerPrice ?? 0) || 0;
+
+  const now = new Date();
+  const newRevenue = {
+    amount: resolvedAmount,
+    currency: "USD",
+    date: now,
+    plan: targetPlanName,
+    planId: matchedPlan?.id || "",
+    transactionId: `ADMIN-${now.getTime()}`,
+    grantedBy: "admin",
+  };
+
   const result = await usersCol.findOneAndUpdate(
     { email: normalizedEmail },
     {
       $set: {
         hasPass: true,
-        plan: String(plan || "1 Month Pass").trim(),
+        plan: targetPlanName,
         planExpiresAt: finalExpiry,
+        deviceLimit: resolvedDeviceLimit,
         notifiedDaysLeft: [],
-        updatedAt: new Date(),
+        updatedAt: now,
       },
+      $push: { revenues: newRevenue },
     },
     { returnDocument: "after", projection: { passwordHash: 0 } }
   );
 
-  await recordNotification(getDb(), {
+  await recordNotification(db, {
     type: "subscribed",
     title: "Subscription Activated",
     message: `${result.name || normalizedEmail} (${normalizedEmail}) subscribed to ${result.plan}.`,
     meta: { email: normalizedEmail, plan: result.plan },
   });
 
-  const matchedPlan = await getDb()
-    .collection("pricingplans")
-    .findOne({ name: result.plan });
   const effectiveDuration =
     Number(durationDays) ||
     Number(matchedPlan?.durationDays) ||
@@ -1044,21 +1283,19 @@ async function grantSubscriptionByEmail(req, res) {
       ? Math.max(1, Math.round((new Date(finalExpiry).getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
       : 30);
 
-  sendSubscriptionEmail(
+  const emailStatus = await sendSubscriptionEmailSafe(
     result,
     {
       name: result.plan,
       duration: effectiveDuration,
-      offerPrice: matchedPlan?.offerPrice ?? matchedPlan?.price ?? 0,
+      offerPrice: resolvedAmount,
       regularPrice: matchedPlan?.originalPrice ?? matchedPlan?.regularPrice ?? null,
-      deviceLimit: matchedPlan?.deviceLimit ?? 1,
+      deviceLimit: resolvedDeviceLimit,
     },
     finalExpiry
-  ).catch((err) => {
-    console.error("Brevo admin grant subscription email error:", err?.message || err);
-  });
+  );
 
-  return res.json({ user: result });
+  return res.json({ user: result, ...emailStatus });
 }
 
 // Site Settings & Pricing
@@ -1068,12 +1305,44 @@ function cleanHex(val, fallback) {
   return HEX_COLOR_RE.test(s) ? s : fallback;
 }
 
+const DEFAULT_PRICING_HIGHLIGHTS = [
+  "Monthly Premium Pass: 24/7 Free Customer Support",
+  "Instant Account Activation",
+  "Access to Over 50+ Sports Channels in One Place",
+  "Pay-Per-View (PPV) Events",
+  "No Geo-restriction",
+  "Easy Access",
+];
+
 async function getAdminSiteSettings(_req, res) {
   const settings = await getDb().collection("site_settings").findOne({ _id: "default" });
   return res.json({
     settings: {
       ...(settings || {}),
+      pricingPlans: Array.isArray(settings?.pricingPlans)
+        ? settings.pricingPlans.map(({ monthlyNote, badgeColor, ...rest }) => rest)
+        : [],
       allowedOrigins: Array.isArray(settings?.allowedOrigins) ? settings.allowedOrigins : [],
+      pricingContent: {
+        heading: settings?.pricingContent?.heading || "Select plan",
+        description:
+          settings?.pricingContent?.description ||
+          "Watch RODEO, NFL, NCA, MLB, NHL, NBA, SOCCER, FIGHT, RUGBY, RACING, AWARD, COMIC & More!",
+        highlights:
+          Array.isArray(settings?.pricingContent?.highlights) &&
+          settings.pricingContent.highlights.length > 0
+            ? settings.pricingContent.highlights
+            : DEFAULT_PRICING_HIGHLIGHTS,
+        trustLine1:
+          settings?.pricingContent?.trustLine1 ||
+          "Complete this purchase through our partner service - KLIKOMICS",
+        trustLine2:
+          settings?.pricingContent?.trustLine2 ||
+          "No Rebill: One-time payment, no auto-renewal.",
+        trustLine3:
+          settings?.pricingContent?.trustLine3 ||
+          "Instant Activation! Check Your Email Inbox For Stream Access Details.",
+      },
       themeColors: {
         accentColor: settings?.themeColors?.accentColor || "#16c75a",
         accentHoverColor: settings?.themeColors?.accentHoverColor || "#19d863",
@@ -1131,6 +1400,7 @@ async function updateSiteSettings(req, res) {
     faviconUrl,
     showBrandText,
     pricingPlans,
+    pricingContent,
     affiliateConfig,
     trialConfig,
     themeColors,
@@ -1163,7 +1433,30 @@ async function updateSiteSettings(req, res) {
     updates.faviconUrl = cleanFavicon;
   }
   if (showBrandText !== undefined) updates.showBrandText = Boolean(showBrandText);
-  if (Array.isArray(pricingPlans)) updates.pricingPlans = pricingPlans;
+  if (Array.isArray(pricingPlans)) {
+    updates.pricingPlans = pricingPlans.map((p) => {
+      const { _id, monthlyNote, badgeColor, ...rest } = p || {};
+      return {
+        ...rest,
+        deviceLimit: Math.max(1, Number(rest.deviceLimit) || 1),
+        features: Array.isArray(rest.features)
+          ? rest.features.map((f) => String(f || "").trim()).filter(Boolean)
+          : [],
+      };
+    });
+  }
+  if (pricingContent && typeof pricingContent === "object") {
+    updates.pricingContent = {
+      heading: String(pricingContent.heading || "").trim(),
+      description: String(pricingContent.description || "").trim(),
+      highlights: Array.isArray(pricingContent.highlights)
+        ? pricingContent.highlights.map((h) => String(h || "").trim()).filter(Boolean)
+        : DEFAULT_PRICING_HIGHLIGHTS,
+      trustLine1: String(pricingContent.trustLine1 || "").trim(),
+      trustLine2: String(pricingContent.trustLine2 || "").trim(),
+      trustLine3: String(pricingContent.trustLine3 || "").trim(),
+    };
+  }
   if (affiliateConfig && typeof affiliateConfig === "object") {
     updates.affiliateConfig = {
       affiliateBase: String(affiliateConfig.affiliateBase || "").trim(),
@@ -1212,13 +1505,13 @@ async function updateSiteSettings(req, res) {
   }
 
   const db = getDb();
-  if (Array.isArray(pricingPlans)) {
+  if (Array.isArray(updates.pricingPlans)) {
     const pricingCol = db.collection("pricingplans");
     await pricingCol.deleteMany({});
-    if (pricingPlans.length > 0) {
+    if (updates.pricingPlans.length > 0) {
       const now = new Date();
       await pricingCol.insertMany(
-        pricingPlans.map((p, idx) => {
+        updates.pricingPlans.map((p, idx) => {
           const { _id, ...rest } = p || {};
           return {
             ...rest,
@@ -1461,9 +1754,38 @@ async function listChannels(_req, res) {
   return res.json({ channels });
 }
 
+function toChannelSlug(name) {
+  return (
+    String(name || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "channel"
+  );
+}
+
+async function ensureUniqueChannelSlug(db, baseSlug, excludeId = null) {
+  let candidate = baseSlug;
+  let counter = 2;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const query = excludeId
+      ? { slug: candidate, _id: { $ne: excludeId } }
+      : { slug: candidate };
+    const existing = await db
+      .collection("channels")
+      .findOne(query, { projection: { _id: 1 } });
+    if (!existing) return candidate;
+    candidate = `${baseSlug}-${counter++}`;
+  }
+}
+
 async function createChannel(req, res) {
-  const { name, category, url, sources } = req.body || {};
+  const { name, category, url, sources, logoUrl, isHidden } = req.body || {};
   const cleanName = String(name || "").trim();
+  const cleanLogoUrl = String(logoUrl || "").trim();
+  if (cleanLogoUrl && !isValidHttpUrl(cleanLogoUrl)) {
+    return res.status(400).json({ error: "Channel logo URL must be a valid http(s) URL" });
+  }
   const normalizedSources = normalizeSources(sources, url);
   if (!cleanName || normalizedSources.length === 0) {
     return res
@@ -1471,17 +1793,22 @@ async function createChannel(req, res) {
       .json({ error: "Channel name and at least one embed URL are required" });
   }
 
+  const db = getDb();
+  const slug = await ensureUniqueChannelSlug(db, toChannelSlug(cleanName));
   const now = new Date();
   const doc = {
     name: cleanName,
+    slug,
     category: String(category || "all").trim() || "all",
+    logoUrl: cleanLogoUrl,
+    isHidden: Boolean(isHidden),
     sources: normalizedSources,
     url: normalizedSources[0].url,
     createdAt: now,
     updatedAt: now,
   };
 
-  const result = await getDb().collection("channels").insertOne(doc);
+  const result = await db.collection("channels").insertOne(doc);
   return res.status(201).json({ channel: { ...doc, _id: result.insertedId } });
 }
 
@@ -1489,10 +1816,37 @@ async function updateChannel(req, res) {
   const objId = toObjectId(req.params.id);
   if (!objId) return res.status(400).json({ error: "Invalid channel ID" });
 
-  const { name, category, url, sources } = req.body || {};
+  const db = getDb();
+  const existing = await db.collection("channels").findOne({ _id: objId });
+  if (!existing) return res.status(404).json({ error: "Channel not found" });
+
+  const { name, category, url, sources, logoUrl, isHidden } = req.body || {};
   const updates = { updatedAt: new Date() };
-  if (name !== undefined) updates.name = String(name).trim();
+  if (name !== undefined) {
+    updates.name = String(name).trim();
+    if (updates.name && (updates.name !== existing.name || !existing.slug)) {
+      updates.slug = await ensureUniqueChannelSlug(
+        db,
+        toChannelSlug(updates.name),
+        objId
+      );
+    }
+  } else if (!existing.slug && existing.name) {
+    updates.slug = await ensureUniqueChannelSlug(
+      db,
+      toChannelSlug(existing.name),
+      objId
+    );
+  }
   if (category !== undefined) updates.category = String(category).trim() || "all";
+  if (logoUrl !== undefined) {
+    const cleanLogoUrl = String(logoUrl || "").trim();
+    if (cleanLogoUrl && !isValidHttpUrl(cleanLogoUrl)) {
+      return res.status(400).json({ error: "Channel logo URL must be a valid http(s) URL" });
+    }
+    updates.logoUrl = cleanLogoUrl;
+  }
+  if (isHidden !== undefined) updates.isHidden = Boolean(isHidden);
 
   if (sources !== undefined || url !== undefined) {
     const normalizedSources = normalizeSources(sources, url);

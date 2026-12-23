@@ -12,6 +12,28 @@ const EMPTY_AFFILIATE = {
   defaultOfferId: "21965449",
 };
 
+const DEFAULT_PRICING_HIGHLIGHTS = [
+  "Monthly Premium Pass: 24/7 Free Customer Support",
+  "Instant Account Activation",
+  "Access to Over 50+ Sports Channels in One Place",
+  "Pay-Per-View (PPV) Events",
+  "No Geo-restriction",
+  "Easy Access",
+];
+
+const EMPTY_PRICING_CONTENT = {
+  heading: "Select plan",
+  description:
+    "Watch RODEO, NFL, NCA, MLB, NHL, NBA, SOCCER, FIGHT, RUGBY, RACING, AWARD, COMIC & More!",
+  highlights: DEFAULT_PRICING_HIGHLIGHTS,
+  trustLine1: "Complete this purchase through our partner service - KLIKOMICS",
+  trustLine2: "No Rebill: One-time payment, no auto-renewal.",
+  trustLine3: "Instant Activation! Check Your Email Inbox For Stream Access Details.",
+};
+
+const DEFAULT_FEATURES_TEXT =
+  "Access to Live Games, Events & Comics\nDevices: •Smart Phone •TAB •Computer";
+
 const EMPTY_FORM = {
   id: "",
   label: "",
@@ -19,11 +41,11 @@ const EMPTY_FORM = {
   price: "",
   originalPrice: "",
   saveAmount: "",
-  monthlyNote: "",
   period: "30 days",
   durationDays: "30",
+  deviceLimit: "1",
+  featuresText: DEFAULT_FEATURES_TEXT,
   badge: "",
-  badgeColor: "green",
   offerId: "",
   affiliateBase: "",
   affiliateM: "",
@@ -36,6 +58,7 @@ const PricingManagePage = () => {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [affiliateDraft, setAffiliateDraft] = useState(null);
+  const [contentDraft, setContentDraft] = useState(null);
   const [deletePlanTarget, setDeletePlanTarget] = useState(null);
   const [message, setMessage] = useState({ type: "success", text: "" });
 
@@ -47,6 +70,23 @@ const PricingManagePage = () => {
   const plans = settings?.pricingPlans || [];
   const savedAffiliate = settings?.affiliateConfig || EMPTY_AFFILIATE;
   const affiliateForm = affiliateDraft || savedAffiliate;
+  const savedContent = {
+    ...EMPTY_PRICING_CONTENT,
+    ...(settings?.pricingContent || {}),
+    highlights:
+      Array.isArray(settings?.pricingContent?.highlights) &&
+      settings.pricingContent.highlights.length > 0
+        ? settings.pricingContent.highlights
+        : DEFAULT_PRICING_HIGHLIGHTS,
+  };
+  const contentForm = contentDraft || savedContent;
+  const highlightsValue =
+    typeof contentForm.highlightsText === "string"
+      ? contentForm.highlightsText
+      : (Array.isArray(contentForm.highlights)
+          ? contentForm.highlights
+          : DEFAULT_PRICING_HIGHLIGHTS
+        ).join("\n");
 
   const showNotice = (text, type = "success") => {
     setMessage({ type, text });
@@ -104,6 +144,51 @@ const PricingManagePage = () => {
     },
   });
 
+  const saveContentMutation = useMutation({
+    mutationFn: (pricingContent) =>
+      axiosSecure.put("/admin/site-settings", { pricingContent }),
+    onSuccess: (res) => {
+      const saved = res?.data?.settings?.pricingContent;
+      if (saved) {
+        queryClient.setQueryData(["site-settings"], (old) =>
+          old ? { ...old, pricingContent: saved } : old
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+      setContentDraft(null);
+      showNotice("Pricing card content saved!", "success");
+    },
+    onError: (err) => {
+      showNotice(
+        err?.response?.data?.error || "Failed to save pricing content.",
+        "error"
+      );
+    },
+  });
+
+  const handleContentChange = (field, value) => {
+    setContentDraft((prev) => ({
+      ...(prev || savedContent),
+      [field]: value,
+    }));
+  };
+
+  const handleSaveContent = (e) => {
+    e.preventDefault();
+    const highlights = String(highlightsValue || "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    saveContentMutation.mutate({
+      heading: String(contentForm.heading || "").trim(),
+      description: String(contentForm.description || "").trim(),
+      highlights,
+      trustLine1: String(contentForm.trustLine1 || "").trim(),
+      trustLine2: String(contentForm.trustLine2 || "").trim(),
+      trustLine3: String(contentForm.trustLine3 || "").trim(),
+    });
+  };
+
   const handleAffiliateChange = (field, value) => {
     setAffiliateDraft((prev) => ({
       ...(prev || savedAffiliate),
@@ -138,27 +223,31 @@ const PricingManagePage = () => {
       price: Number(form.price) || 0,
       originalPrice: form.originalPrice ? Number(form.originalPrice) : null,
       saveAmount: form.saveAmount ? Number(form.saveAmount) : null,
-      monthlyNote: form.monthlyNote.trim() || null,
       period: form.period.trim() || `${form.durationDays || 30} days`,
       durationDays: Number(form.durationDays) || 30,
+      deviceLimit: Math.max(1, Number(form.deviceLimit) || 1),
       badge: form.badge.trim() || null,
-      badgeColor: form.badge.trim() ? form.badgeColor : null,
       offerId: form.offerId.trim(),
       affiliateBase: form.affiliateBase.trim(),
       affiliateM: form.affiliateM.trim(),
-      features: [
-        "24/7 Free Customer Support",
-        "Instant Account Activation",
-        "Access to Over 321+ TV Channels",
-        "Pay-Per-View (PPV) Events",
-        "No Geo-restriction",
-        "Easy Setup on All Your Devices",
-      ],
+      features: String(form.featuresText || "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean),
     };
 
     const updated = editingId
-      ? plans.map((p) => (p.id === editingId ? { ...p, ...planObj } : p))
-      : [...plans, planObj];
+      ? plans.map((p) => {
+          const { monthlyNote: _m, badgeColor: _b, ...cleanPlan } = p || {};
+          return p.id === editingId ? { ...cleanPlan, ...planObj } : cleanPlan;
+        })
+      : [
+          ...plans.map((p) => {
+            const { monthlyNote: _m, badgeColor: _b, ...cleanPlan } = p || {};
+            return cleanPlan;
+          }),
+          planObj,
+        ];
 
     savePlansMutation.mutate(updated);
   };
@@ -172,11 +261,14 @@ const PricingManagePage = () => {
       price: String(p.price ?? ""),
       originalPrice: p.originalPrice ? String(p.originalPrice) : "",
       saveAmount: p.saveAmount ? String(p.saveAmount) : "",
-      monthlyNote: p.monthlyNote || "",
       period: p.period || "30 days",
       durationDays: String(p.durationDays ?? 30),
+      deviceLimit: String(p.deviceLimit ?? 1),
+      featuresText:
+        Array.isArray(p.features) && p.features.length > 0
+          ? p.features.join("\n")
+          : DEFAULT_FEATURES_TEXT,
       badge: p.badge || "",
-      badgeColor: p.badgeColor || "green",
       offerId: p.offerId || "",
       affiliateBase: p.affiliateBase || "",
       affiliateM: p.affiliateM || "",
@@ -294,6 +386,90 @@ const PricingManagePage = () => {
         </div>
       </form>
 
+      {/* Pricing Card Content (Dynamic Copy) */}
+      <form
+        onSubmit={handleSaveContent}
+        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4 text-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              Pricing Card Content
+            </h2>
+            <p className="text-[11px] text-slate-400">
+              Edit the heading, subtitle, and trust lines displayed on the pricing card across the site.
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={saveContentMutation.isPending}
+            className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-2 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
+          >
+            {saveContentMutation.isPending ? "Saving..." : "Save Content"}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-slate-500 mb-1">Heading</label>
+            <input
+              value={contentForm.heading || ""}
+              onChange={(e) => handleContentChange("heading", e.target.value)}
+              placeholder="Select plan"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-500 mb-1">Description / Subtitle</label>
+            <input
+              value={contentForm.description || ""}
+              onChange={(e) => handleContentChange("description", e.target.value)}
+              placeholder="Watch RODEO, NFL, NCA..."
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-slate-500 mb-1">
+              Included Highlights (one per line)
+            </label>
+            <textarea
+              rows={6}
+              value={highlightsValue}
+              onChange={(e) => handleContentChange("highlightsText", e.target.value)}
+              placeholder={DEFAULT_PRICING_HIGHLIGHTS.join("\n")}
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-slate-500 mb-1">Trust Line 1 (Highlighted Green)</label>
+            <input
+              value={contentForm.trustLine1 || ""}
+              onChange={(e) => handleContentChange("trustLine1", e.target.value)}
+              placeholder="Complete this purchase through our partner service - KLIKOMICS"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-500 mb-1">Trust Line 2</label>
+            <input
+              value={contentForm.trustLine2 || ""}
+              onChange={(e) => handleContentChange("trustLine2", e.target.value)}
+              placeholder="No Rebill: One-time payment, no auto-renewal."
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-500 mb-1">Trust Line 3</label>
+            <input
+              value={contentForm.trustLine3 || ""}
+              onChange={(e) => handleContentChange("trustLine3", e.target.value)}
+              placeholder="Instant Activation! Check Your Email Inbox For Stream Access Details."
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+        </div>
+      </form>
+
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <form
           onSubmit={handleSubmit}
@@ -389,37 +565,41 @@ const PricingManagePage = () => {
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">Monthly Note</label>
+                <label className="block text-slate-500 mb-1">Device Limit *</label>
                 <input
-                  value={form.monthlyNote}
-                  onChange={(e) => setForm({ ...form, monthlyNote: e.target.value })}
-                  placeholder="$13.33/month"
+                  required
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={form.deviceLimit}
+                  onChange={(e) => setForm({ ...form, deviceLimit: e.target.value })}
+                  placeholder="e.g. 3, 5, 10"
                   className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-slate-500 mb-1">Badge Text</label>
-                <input
-                  value={form.badge}
-                  onChange={(e) => setForm({ ...form, badge: e.target.value })}
-                  placeholder="MOST POPULAR"
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-slate-500 mb-1">Badge Color</label>
-                <select
-                  value={form.badgeColor}
-                  onChange={(e) => setForm({ ...form, badgeColor: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-                >
-                  <option value="green">Green</option>
-                  <option value="red">Red</option>
-                </select>
-              </div>
+            <div>
+              <label className="block text-slate-500 mb-1">Badge Text</label>
+              <input
+                value={form.badge}
+                onChange={(e) => setForm({ ...form, badge: e.target.value })}
+                placeholder="MOST POPULAR"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-500 mb-1">
+                Plan Features (one per line)
+              </label>
+              <textarea
+                rows={3}
+                value={form.featuresText}
+                onChange={(e) => setForm({ ...form, featuresText: e.target.value })}
+                placeholder={"Access to Live Games, Events & Comics\nDevices: •Smart Phone •TAB •Computer"}
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
             </div>
 
             {/* Per-Plan Affiliate Overrides */}
@@ -536,7 +716,8 @@ const PricingManagePage = () => {
                     )}
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    {p.name} · {p.durationDays || 30} days
+                    {p.name} · {p.durationDays || 30} days · {p.deviceLimit || 1} device
+                    {(Number(p.deviceLimit) || 1) === 1 ? "" : "s"}
                     {p.saveAmount ? ` · Save $${Number(p.saveAmount).toFixed(2)}` : ""}
                   </div>
                 </div>

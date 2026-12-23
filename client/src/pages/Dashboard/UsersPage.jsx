@@ -27,6 +27,8 @@ function applyPlanToFields(planId, plans) {
       planId: "free",
       hasPass: false,
       plan: "Free",
+      price: "0",
+      deviceLimit: "0",
       durationDays: "",
       planExpiresAt: "",
     };
@@ -37,6 +39,8 @@ function applyPlanToFields(planId, plans) {
       planId,
       hasPass: true,
       plan: "",
+      price: "",
+      deviceLimit: "1",
       durationDays: "30",
       planExpiresAt: addDaysToLocalInput(30),
     };
@@ -46,6 +50,8 @@ function applyPlanToFields(planId, plans) {
     planId: String(found.id),
     hasPass: true,
     plan: found.name,
+    price: found.price !== undefined && found.price !== null ? String(found.price) : "",
+    deviceLimit: String(Math.max(1, Number(found.deviceLimit) || 1)),
     durationDays: String(days),
     planExpiresAt: addDaysToLocalInput(days),
   };
@@ -147,6 +153,21 @@ function PlanFieldsSection({ plans, state, setState, showToggle = true }) {
 
         <div>
           <label className="block text-[11px] text-slate-500 mb-1">
+            Device Limit (editable)
+          </label>
+          <input
+            type="number"
+            min={1}
+            max={50}
+            value={state.deviceLimit ?? ""}
+            onChange={(e) => setState((prev) => ({ ...prev, deviceLimit: e.target.value }))}
+            placeholder="e.g. 3, 5, 10"
+            className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[11px] text-slate-500 mb-1">
             Expires At (editable)
           </label>
           <input
@@ -159,6 +180,21 @@ function PlanFieldsSection({ plans, state, setState, showToggle = true }) {
                 hasPass: e.target.value ? true : prev.hasPass,
               }))
             }
+            className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[11px] text-slate-500 mb-1">
+            Price Paid ($ USD)
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            min={0}
+            value={state.price ?? ""}
+            onChange={(e) => setState((prev) => ({ ...prev, price: e.target.value }))}
+            placeholder="Auto from plan"
             className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
@@ -207,6 +243,7 @@ const UsersPage = () => {
     planId: "free",
     hasPass: false,
     plan: "Free",
+    deviceLimit: "0",
     durationDays: "",
     planExpiresAt: "",
   });
@@ -217,6 +254,7 @@ const UsersPage = () => {
     planId: "free",
     hasPass: true,
     plan: "",
+    deviceLimit: "1",
     durationDays: "",
     planExpiresAt: "",
   });
@@ -283,8 +321,9 @@ const UsersPage = () => {
 
   const createUserMutation = useMutation({
     mutationFn: (payload) => axiosSecure.post("/admin/users", payload),
-    onSuccess: () => {
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-live-overview"] });
       setCreateOpen(false);
       setCreateForm({
         name: "",
@@ -296,10 +335,16 @@ const UsersPage = () => {
         planId: "free",
         hasPass: false,
         plan: "Free",
+        price: "0",
+        deviceLimit: "0",
         durationDays: "",
         planExpiresAt: "",
       });
-      showToast("success", "User account created!");
+      if (res?.data?.emailSent === false && res?.data?.emailError) {
+        showToast("error", `User created, but email failed: ${res.data.emailError}`);
+      } else {
+        showToast("success", "User account created!");
+      }
     },
     onError: (err) => {
       showToast("error", err?.response?.data?.error || "Failed to create user.");
@@ -308,11 +353,16 @@ const UsersPage = () => {
 
   const updateUserMutation = useMutation({
     mutationFn: ({ id, updates }) => axiosSecure.patch(`/admin/users/${id}`, updates),
-    onSuccess: () => {
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-live-overview"] });
       setEditingUser(null);
       setEditForm(null);
-      showToast("success", "User updated.");
+      if (res?.data?.emailSent === false && res?.data?.emailError) {
+        showToast("error", `User updated, but email failed: ${res.data.emailError}`);
+      } else {
+        showToast("success", "User updated.");
+      }
     },
     onError: (err) => {
       showToast("error", err?.response?.data?.error || "Failed to update user.");
@@ -323,6 +373,7 @@ const UsersPage = () => {
     mutationFn: (id) => axiosSecure.delete(`/admin/users/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-live-overview"] });
       setDeleteUserTarget(null);
       showToast("success", "User deleted.");
     },
@@ -333,18 +384,28 @@ const UsersPage = () => {
 
   const grantByEmailMutation = useMutation({
     mutationFn: (payload) => axiosSecure.post("/admin/users/grant-subscription", payload),
-    onSuccess: () => {
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-live-overview"] });
       setGrantOpen(false);
       setGrantForm({
         email: "",
         planId: "free",
         hasPass: true,
         plan: "",
+        price: "",
+        deviceLimit: "1",
         durationDays: "",
         planExpiresAt: "",
       });
-      showToast("success", "Subscription granted successfully!");
+      if (res?.data?.emailSent === false && res?.data?.emailError) {
+        showToast(
+          "error",
+          `Subscription granted, but email failed: ${res.data.emailError}`
+        );
+      } else {
+        showToast("success", "Subscription granted & confirmation email sent!");
+      }
     },
     onError: (err) => {
       showToast("error", err?.response?.data?.error || "Failed to grant subscription.");
@@ -364,6 +425,8 @@ const UsersPage = () => {
       planId: matchedPlan ? String(matchedPlan.id) : "free",
       hasPass: Boolean(u.hasPass),
       plan: u.plan || "Free",
+      price: matchedPlan?.price !== undefined ? String(matchedPlan.price) : "",
+      deviceLimit: String(u.deviceLimit ?? (matchedPlan?.deviceLimit || (u.hasPass ? 1 : 0))),
       durationDays: matchedPlan ? String(matchedPlan.durationDays || 30) : "",
       planExpiresAt: toLocalDateTimeInput(u.planExpiresAt),
     });
@@ -375,6 +438,8 @@ const UsersPage = () => {
       planId: "free",
       hasPass: true,
       plan: "",
+      price: "",
+      deviceLimit: "1",
       durationDays: "",
       planExpiresAt: "",
     });
@@ -386,6 +451,8 @@ const UsersPage = () => {
     grantByEmailMutation.mutate({
       email: grantForm.email,
       plan: grantForm.plan || "1 Month Pass",
+      amount: grantForm.price !== "" ? Number(grantForm.price) : undefined,
+      deviceLimit: Number(grantForm.deviceLimit) || undefined,
       durationDays: Number(grantForm.durationDays) || 30,
       planExpiresAt: grantForm.planExpiresAt
         ? new Date(grantForm.planExpiresAt).toISOString()
@@ -404,6 +471,8 @@ const UsersPage = () => {
       notes: createForm.notes,
       hasPass: createForm.hasPass,
       plan: createForm.plan,
+      amount: createForm.price !== "" ? Number(createForm.price) : undefined,
+      deviceLimit: Number(createForm.deviceLimit) || undefined,
       durationDays: Number(createForm.durationDays) || undefined,
       planExpiresAt: createForm.planExpiresAt
         ? new Date(createForm.planExpiresAt).toISOString()
@@ -425,6 +494,10 @@ const UsersPage = () => {
         notes: editForm.notes,
         hasPass: editForm.hasPass,
         plan: editForm.hasPass ? editForm.plan || "Custom Pass" : "Free",
+        amount: editForm.price !== "" ? Number(editForm.price) : undefined,
+        deviceLimit: editForm.hasPass
+          ? Number(editForm.deviceLimit) || 1
+          : 0,
         durationDays: editForm.durationDays ? Number(editForm.durationDays) : undefined,
         planExpiresAt: editForm.hasPass
           ? editForm.planExpiresAt
@@ -954,6 +1027,22 @@ const UsersPage = () => {
                 [
                   "Subscription",
                   viewingUser.hasPass ? viewingUser.plan || "Active Pass" : "No active plan",
+                ],
+                [
+                  "Device Limit",
+                  viewingUser.hasPass ? `${Number(viewingUser.deviceLimit) || 1} total` : "—",
+                ],
+                [
+                  "Shared Devices",
+                  (() => {
+                    const list = (Array.isArray(viewingUser.deviceConnection)
+                      ? viewingUser.deviceConnection
+                      : []
+                    ).filter((d) => d?.sharedEmail);
+                    return list.length > 0
+                      ? list.map((d) => d.sharedEmail).join(", ")
+                      : "None";
+                  })(),
                 ],
                 [
                   "Expires At",
