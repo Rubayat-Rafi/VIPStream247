@@ -12,8 +12,8 @@ const PricingPage = () => {
 
   return (
     <Container>
-      <div className="mx-auto max-w-[880px] py-4 sm:py-6">
-        <div className="grid grid-cols-1 md:grid-cols-[380px_minmax(0,440px)] justify-center items-start gap-4 sm:gap-5">
+      <div className="mx-auto max-w-[1000px] py-4 sm:py-6">
+        <div className="grid grid-cols-1 md:grid-cols-[430px_minmax(0,510px)] justify-center items-start gap-4 sm:gap-5">
           <div className="order-2 md:order-1">
             <PricingHighlights />
           </div>

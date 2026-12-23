@@ -1,6 +1,6 @@
 const { ObjectId } = require("mongodb");
 const { getDb, hashPassword } = require("../db/mongo");
-const { fetchApiMatches } = require("../services/sportsdb");
+const { fetchApiMatches, setSportsApiConfig } = require("../services/sportsdb");
 const { getLivePresence, recordNotification } = require("../services/presenceService");
 const { sendSubscriptionEmail } = require("../utils/sendSubscriptionEmail");
 const { normalizeOriginList, setDynamicOrigins } = require("../utils/origins");
@@ -321,7 +321,7 @@ async function listDbMatches(req, res) {
   const matches = await getDb()
     .collection("matches")
     .find(query)
-    .sort({ strTimestamp: 1 })
+    .sort({ createdAt: -1, _id: -1, strTimestamp: -1 })
     .toArray();
 
   return res.json({ count: matches.length, matches });
@@ -424,6 +424,7 @@ async function createCustomMatch(req, res) {
     strAwayTeam,
     strHomeTeamBadge,
     strAwayTeamBadge,
+    slug: customSlug,
     dateEvent,
     strTime,
     strVenue,
@@ -442,7 +443,16 @@ async function createCustomMatch(req, res) {
   const strEvent = away ? `${home} vs ${away}` : home;
   const nowTs = Date.now();
   const idEvent = `custom_${nowTs}`;
-  const slug = `${slugify(strEvent)}-${String(nowTs).slice(-6)}`;
+  const cleanCustomSlug = customSlug ? slugify(customSlug) : "";
+  if (cleanCustomSlug) {
+    const dupSlug = await db
+      .collection("matches")
+      .findOne({ slug: cleanCustomSlug }, { projection: { _id: 1 } });
+    if (dupSlug) {
+      return res.status(409).json({ error: "Another match already uses this slug" });
+    }
+  }
+  const slug = cleanCustomSlug || `${slugify(strEvent)}-${String(nowTs).slice(-6)}`;
   const rawTime = String(strTime || "20:00:00").trim();
   const normalizedTime = rawTime.length === 5 ? `${rawTime}:00` : rawTime;
   const strTimestamp = `${String(dateEvent).trim()}T${normalizedTime}Z`;
@@ -501,6 +511,7 @@ async function updateMatch(req, res) {
 
   const body = req.body || {};
   const allowedStrings = [
+    "sport",
     "strVenue",
     "dateEvent",
     "strTime",
@@ -522,6 +533,19 @@ async function updateMatch(req, res) {
   }
   if (body.isPublished !== undefined) {
     updates.isPublished = Boolean(body.isPublished);
+  }
+  if (body.slug !== undefined) {
+    const cleanSlug = slugify(body.slug);
+    if (!cleanSlug) {
+      return res.status(400).json({ error: "Slug cannot be empty" });
+    }
+    const dupSlug = await getDb()
+      .collection("matches")
+      .findOne({ slug: cleanSlug, _id: { $ne: objId } }, { projection: { _id: 1 } });
+    if (dupSlug) {
+      return res.status(409).json({ error: "Another match already uses this slug" });
+    }
+    updates.slug = cleanSlug;
   }
   if (body.durationHours !== undefined) {
     if (body.durationHours === null || body.durationHours === "") {
@@ -1368,6 +1392,21 @@ async function getAdminSiteSettings(_req, res) {
           settings?.smtpConfig?.expiryReminderDays ??
           String(process.env.SUB_EXPIRY_REMINDER_DAYS || "5,2,1"),
       },
+      sportsApiConfig: {
+        tier:
+          settings?.sportsApiConfig?.tier === "paid"
+            ? "paid"
+            : String(process.env.THESPORTSDB_KEY || "123").trim() !== "123" &&
+                !settings?.sportsApiConfig
+              ? "paid"
+              : "free",
+        apiKey:
+          settings?.sportsApiConfig?.apiKey ??
+          String(process.env.THESPORTSDB_KEY || "123"),
+        baseUrl:
+          settings?.sportsApiConfig?.baseUrl ||
+          "https://www.thesportsdb.com/api/v1/json",
+      },
     },
   });
 }
@@ -1406,6 +1445,7 @@ async function updateSiteSettings(req, res) {
     themeColors,
     allowedOrigins,
     smtpConfig,
+    sportsApiConfig,
     matchDurationHours,
   } = req.body || {};
   const updates = { updatedAt: new Date() };
@@ -1496,6 +1536,31 @@ async function updateSiteSettings(req, res) {
       senderEmail: String(smtpConfig.senderEmail || "").trim(),
       expiryReminderDays: String(smtpConfig.expiryReminderDays || "5,2,1").trim(),
     };
+  }
+  if (sportsApiConfig && typeof sportsApiConfig === "object") {
+    const tier = String(sportsApiConfig.tier || "").trim().toLowerCase() === "paid" ? "paid" : "free";
+    const cleanBase = String(
+      sportsApiConfig.baseUrl || "https://www.thesportsdb.com/api/v1/json"
+    )
+      .trim()
+      .replace(/\/+$/, "");
+    if (!isValidHttpUrl(cleanBase)) {
+      return res
+        .status(400)
+        .json({ error: "Match API Base URL must be a valid http(s) URL" });
+    }
+    const rawKey = String(sportsApiConfig.apiKey || "").trim();
+    if (tier === "paid" && !rawKey) {
+      return res
+        .status(400)
+        .json({ error: "A Paid API Key is required when Paid mode is selected" });
+    }
+    updates.sportsApiConfig = {
+      tier,
+      apiKey: tier === "free" ? "123" : rawKey,
+      baseUrl: cleanBase,
+    };
+    setSportsApiConfig(updates.sportsApiConfig);
   }
   if (matchDurationHours !== undefined) {
     const hrs = Number(matchDurationHours);

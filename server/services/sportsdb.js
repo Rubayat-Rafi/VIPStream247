@@ -4,12 +4,34 @@ const {
   OTHER_LEAGUES,
 } = require("../data/seed");
 
-const API_KEY = process.env.THESPORTSDB_KEY || "123";
-const BASE_URL = `https://www.thesportsdb.com/api/v1/json/${API_KEY}`;
+const DEFAULT_SPORTS_BASE_URL = "https://www.thesportsdb.com/api/v1/json";
+const DEFAULT_API_KEY = String(process.env.THESPORTSDB_KEY || "123").trim() || "123";
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const TEAM_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const cache = new Map();
+
+let runtimeSportsApiConfig = {
+  tier: DEFAULT_API_KEY === "123" ? "free" : "paid",
+  apiKey: DEFAULT_API_KEY,
+  baseUrl: DEFAULT_SPORTS_BASE_URL,
+};
+
+function setSportsApiConfig(cfg = {}) {
+  const tier = String(cfg.tier || "").trim().toLowerCase() === "paid" ? "paid" : "free";
+  const rawKey = String(cfg.apiKey || "").trim();
+  const apiKey = tier === "free" ? "123" : rawKey || DEFAULT_API_KEY;
+  const baseUrl =
+    String(cfg.baseUrl || DEFAULT_SPORTS_BASE_URL)
+      .trim()
+      .replace(/\/+$/, "") || DEFAULT_SPORTS_BASE_URL;
+  runtimeSportsApiConfig = { tier, apiKey, baseUrl };
+  cache.clear();
+}
+
+function getSportsApiConfig() {
+  return { ...runtimeSportsApiConfig };
+}
 
 function getCached(key) {
   const entry = cache.get(key);
@@ -36,8 +58,11 @@ function slugify(str) {
 async function fetchJson(endpoint, timeoutMs = 3500) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const { tier, apiKey, baseUrl } = runtimeSportsApiConfig;
+  const effectiveKey = tier === "free" ? "123" : apiKey || "123";
+  const url = `${baseUrl}/${encodeURIComponent(effectiveKey)}/${endpoint}`;
   try {
-    const res = await fetch(`${BASE_URL}/${endpoint}`, { signal: controller.signal });
+    const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) throw new Error(`TheSportsDB HTTP ${res.status}`);
     return await res.json();
   } finally {
@@ -482,4 +507,6 @@ module.exports = {
   getEventsForSport,
   getEventBySlug,
   fetchApiMatches,
+  setSportsApiConfig,
+  getSportsApiConfig,
 };

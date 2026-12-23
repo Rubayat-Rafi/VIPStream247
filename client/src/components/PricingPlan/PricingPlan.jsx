@@ -41,7 +41,7 @@ export const PricingHighlights = ({ className = "" }) => {
     <div
       className={`rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-4 shadow-sm ${className}`}
     >
-      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+      <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
         What&apos;s Included
       </h2>
       <div className="space-y-2.5">
@@ -50,7 +50,7 @@ export const PricingHighlights = ({ className = "" }) => {
             key={idx}
             className="flex items-start gap-2.5 text-xs leading-snug text-slate-700 dark:text-slate-200"
           >
-            <span className="mt-[1px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-[10px] font-bold">
+            <span className="mt-[2px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-xs font-bold">
               ✓
             </span>
             <span>{item}</span>
@@ -180,10 +180,10 @@ const PricingPlan = ({
     <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-3.5 sm:p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2.5">
         <div>
-          <h1 className="text-base sm:text-lg font-bold mb-0.5 text-slate-900 dark:text-white">
+          <h1 className="text-lg sm:text-xl font-bold mb-0.5 text-slate-900 dark:text-white">
             {effectiveHeading}
           </h1>
-          <p className="text-[11px] text-slate-500 dark:text-slate-300 leading-snug">
+          <p className="text-xs text-slate-500 dark:text-slate-300 leading-snug">
             {effectiveDescription}
           </p>
         </div>
@@ -254,26 +254,26 @@ const PricingPlan = ({
               >
                 {badgeText && (
                   <div className="absolute -top-2 right-2.5 z-10">
-                    <div className="px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wider text-slate-950 bg-[var(--accent)] rounded-sm">
+                    <div className="px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-slate-950 bg-[var(--accent)] rounded-sm">
                       {badgeText}
                     </div>
                   </div>
                 )}
 
                 {/* Left content */}
-                <div className="relative z-10 flex-1 space-y-0.5 pr-2.5 min-w-0">
+                <div className="relative z-10 flex-1 space-y-1 pr-2.5 min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <h2 className="text-xs sm:text-sm font-bold text-[var(--accent)]">
+                    <h2 className="text-sm sm:text-base font-bold text-[var(--accent)]">
                       {plan.name || plan.label}
                     </h2>
-                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)]">
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)]">
                       {duration} Days
                     </span>
                   </div>
 
-                  <p className="flex items-center text-[11px] text-slate-700 dark:text-slate-100">
+                  <p className="flex items-center text-xs text-slate-700 dark:text-slate-100">
                     <svg
-                      className="w-3 h-3 mr-1.5 text-[var(--accent)] shrink-0"
+                      className="w-3.5 h-3.5 mr-1.5 text-[var(--accent)] shrink-0"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -291,10 +291,10 @@ const PricingPlan = ({
                   {features.map((feature, i) => (
                     <p
                       key={i}
-                      className="flex items-center text-[11px] text-slate-700 dark:text-slate-100"
+                      className="flex items-center text-xs text-slate-700 dark:text-slate-100"
                     >
                       <svg
-                        className="w-3 h-3 mr-1.5 text-[var(--accent)] shrink-0"
+                        className="w-3.5 h-3.5 mr-1.5 text-[var(--accent)] shrink-0"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -314,19 +314,19 @@ const PricingPlan = ({
                 {/* Right content */}
                 <div className="text-right shrink-0">
                   {originalPrice && Number(originalPrice) > price && (
-                    <p className="line-through text-[10px] text-slate-400">
+                    <p className="line-through text-[11px] text-slate-400">
                       ${Number(originalPrice).toFixed(2)}
                     </p>
                   )}
-                  <p className="text-sm sm:text-base font-extrabold text-[var(--accent)]">
+                  <p className="text-base sm:text-lg font-extrabold text-[var(--accent)]">
                     ${price.toFixed(2)}
                   </p>
                   {discountPct ? (
-                    <div className="mt-0.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-[9px] font-semibold">
+                    <div className="mt-0.5 inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-[10px] font-semibold">
                       Save {discountPct}%
                     </div>
                   ) : plan.saveAmount ? (
-                    <div className="mt-0.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-[9px] font-semibold">
+                    <div className="mt-0.5 inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-[10px] font-semibold">
                       Save ${Number(plan.saveAmount).toFixed(2)}
                     </div>
                   ) : null}
@@ -338,11 +338,11 @@ const PricingPlan = ({
       )}
 
       {/* Trust lines */}
-      <div className="mt-3 text-[11px] space-y-1.5 text-slate-600 dark:text-slate-200">
+      <div className="mt-3 text-xs space-y-1.5 text-slate-600 dark:text-slate-200">
         {pricingContent.trustLine1 && (
           <p className="flex items-start gap-2 text-[#22c55e]">
-            <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#22c55e]/15">
-              <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={3}>
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#22c55e]/15">
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={3}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
             </span>
@@ -351,8 +351,8 @@ const PricingPlan = ({
         )}
         {pricingContent.trustLine2 && (
           <p className="flex items-start gap-2">
-            <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#22c55e]/15 text-[#22c55e]">
-              <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#22c55e]/15 text-[#22c55e]">
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
             </span>
@@ -361,8 +361,8 @@ const PricingPlan = ({
         )}
         {pricingContent.trustLine3 && (
           <p className="flex items-start gap-2">
-            <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#22c55e]/15 text-[#22c55e]">
-              <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#22c55e]/15 text-[#22c55e]">
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
               </svg>
             </span>
@@ -372,7 +372,7 @@ const PricingPlan = ({
       </div>
 
       {!user && (
-        <div className="mt-3 p-2.5 rounded-lg bg-[var(--accent)]/10 border border-[var(--accent)]/20 text-[11px] text-[var(--accent)] flex items-center justify-between flex-wrap gap-2">
+        <div className="mt-3 p-2.5 rounded-lg bg-[var(--accent)]/10 border border-[var(--accent)]/20 text-xs text-[var(--accent)] flex items-center justify-between flex-wrap gap-2">
           <span>Sign up or log in to choose a plan and start streaming.</span>
           <Link
             to="/auth/register?next=/price"

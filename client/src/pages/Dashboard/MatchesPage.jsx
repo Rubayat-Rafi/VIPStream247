@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { useAxiosPublic } from "../../hooks/useAxiosPublic";
@@ -12,6 +12,98 @@ import {
 } from "../../utils/matchTime";
 
 const SESSION_KEY = "centgo_admin_fetched_matches";
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+function BadgeUrlField({ label, value, onChange, axiosSecure, onNotify }) {
+  const fileRef = useRef(null);
+  const uploadMutation = useMutation({
+    mutationFn: (payload) => axiosSecure.post("/admin/upload-image", payload),
+    onSuccess: (res) => {
+      const url = res?.data?.url || "";
+      if (url) {
+        onChange(url);
+        onNotify?.("success", `${label} uploaded to CDN!`);
+      }
+    },
+    onError: (err) => {
+      onNotify?.(
+        "error",
+        err?.response?.data?.error || `Failed to upload ${label.toLowerCase()} to CDN.`
+      );
+    },
+    onSettled: () => {
+      if (fileRef.current) fileRef.current.value = "";
+    },
+  });
+
+  const handleFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      onNotify?.("error", "Image must be 5 MB or smaller.");
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        uploadMutation.mutate({ dataUrl: reader.result, fileName: file.name });
+      }
+    };
+    reader.onerror = () => onNotify?.("error", "Failed to read the selected image file.");
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <div>
+      <label className="block text-slate-500 mb-1">{label}</label>
+      <div className="flex items-center gap-1.5">
+        {value && (
+          <img
+            key={value}
+            src={value}
+            alt={label}
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
+            className="h-8 w-8 rounded-lg object-contain bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 p-0.5 shrink-0"
+          />
+        )}
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="https://... or upload"
+          className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+        />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFile}
+          className="hidden"
+        />
+        <button
+          type="button"
+          disabled={uploadMutation.isPending}
+          onClick={() => fileRef.current?.click()}
+          className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/5 px-2.5 py-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer shrink-0 disabled:opacity-50"
+        >
+          {uploadMutation.isPending ? "..." : "Upload"}
+        </button>
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            title="Clear"
+            className="rounded-xl border border-red-500/30 px-2 py-2 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer shrink-0"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function isMirroredCdn(url) {
   return typeof url === "string" && /cdn\.postandhost\.site/i.test(url);
@@ -96,6 +188,7 @@ const MatchesPage = () => {
   const [dbStatus, setDbStatus] = useState("all");
   const [dbQuery, setDbQuery] = useState("");
   const [editingMatch, setEditingMatch] = useState(null);
+  const [editingDetails, setEditingDetails] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [importingSlugs, setImportingSlugs] = useState([]);
   const [modalSources, setModalSources] = useState([{ label: "Server 1", url: "" }]);
@@ -110,6 +203,7 @@ const MatchesPage = () => {
     strAwayTeam: "",
     strHomeTeamBadge: "",
     strAwayTeamBadge: "",
+    slug: "",
     dateEvent: new Date().toISOString().slice(0, 10),
     strTime: "20:00",
     strVenue: "",
@@ -230,6 +324,7 @@ const MatchesPage = () => {
         strAwayTeam: "",
         strHomeTeamBadge: "",
         strAwayTeamBadge: "",
+        slug: "",
         strVenue: "",
         durationHours: "",
       }));
@@ -247,6 +342,7 @@ const MatchesPage = () => {
     onSuccess: () => {
       invalidateMatchQueries();
       setEditingMatch(null);
+      setEditingDetails(null);
       showToast("success", "Match updated.");
     },
     onError: (err) => {
@@ -382,6 +478,63 @@ const MatchesPage = () => {
       updates: {
         sources: valid,
         durationHours: modalDuration.trim() === "" ? null : Number(modalDuration),
+      },
+    });
+  };
+
+  const openEditDetailsModal = (match) => {
+    setEditingDetails({
+      _id: match._id,
+      slug: match.slug || "",
+      sport: match.sport || "soccer",
+      strLeague: match.strLeague || "",
+      strLeagueBadge: match.strLeagueBadge || "",
+      strHomeTeam: match.strHomeTeam || "",
+      strAwayTeam: match.strAwayTeam || "",
+      strEvent: match.strEvent || "",
+      strHomeTeamBadge: match.strHomeTeamBadge || "",
+      strAwayTeamBadge: match.strAwayTeamBadge || "",
+      dateEvent: match.dateEvent || "",
+      strTime: String(match.strTime || "").slice(0, 5),
+      strVenue: match.strVenue || "",
+      durationHours: match.durationHours ? String(match.durationHours) : "",
+      isPublished: Boolean(match.isPublished),
+    });
+  };
+
+  const handleSaveEditDetails = (e) => {
+    e.preventDefault();
+    if (!editingDetails) return;
+    const home = editingDetails.strHomeTeam.trim();
+    const away = editingDetails.strAwayTeam.trim();
+    const strEvent =
+      editingDetails.strEvent.trim() || (away ? `${home} vs ${away}` : home);
+    const cleanDate = editingDetails.dateEvent.trim();
+    const cleanTime = editingDetails.strTime.trim() || "00:00";
+    const normalizedTime = cleanTime.length === 5 ? `${cleanTime}:00` : cleanTime;
+    const strTimestamp = cleanDate ? `${cleanDate}T${normalizedTime}Z` : undefined;
+
+    updateMatchMutation.mutate({
+      id: editingDetails._id,
+      updates: {
+        slug: editingDetails.slug.trim(),
+        sport: editingDetails.sport,
+        strLeague: editingDetails.strLeague.trim(),
+        strLeagueBadge: editingDetails.strLeagueBadge.trim(),
+        strHomeTeam: home,
+        strAwayTeam: away,
+        strEvent,
+        strHomeTeamBadge: editingDetails.strHomeTeamBadge.trim(),
+        strAwayTeamBadge: editingDetails.strAwayTeamBadge.trim(),
+        dateEvent: cleanDate,
+        strTime: normalizedTime,
+        ...(strTimestamp ? { strTimestamp } : {}),
+        strVenue: editingDetails.strVenue.trim(),
+        durationHours:
+          editingDetails.durationHours.trim() === ""
+            ? null
+            : Number(editingDetails.durationHours),
+        isPublished: Boolean(editingDetails.isPublished),
       },
     });
   };
@@ -860,6 +1013,13 @@ const MatchesPage = () => {
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
+                          onClick={() => openEditDetailsModal(m)}
+                          className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => openServersModal(m)}
                           className="rounded-full bg-[var(--accent)]/15 px-3 py-1 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 cursor-pointer"
                         >
@@ -958,36 +1118,36 @@ const MatchesPage = () => {
               />
             </div>
 
-            <div>
-              <label className="block text-slate-500 mb-1">Home Badge URL</label>
-              <input
-                value={customForm.strHomeTeamBadge}
-                onChange={(e) =>
-                  setCustomForm((p) => ({ ...p, strHomeTeamBadge: e.target.value }))
-                }
-                placeholder="https://..."
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-              />
-            </div>
+            <BadgeUrlField
+              label="Home Badge URL"
+              value={customForm.strHomeTeamBadge}
+              onChange={(val) => setCustomForm((p) => ({ ...p, strHomeTeamBadge: val }))}
+              axiosSecure={axiosSecure}
+              onNotify={showToast}
+            />
+
+            <BadgeUrlField
+              label="Away Badge URL"
+              value={customForm.strAwayTeamBadge}
+              onChange={(val) => setCustomForm((p) => ({ ...p, strAwayTeamBadge: val }))}
+              axiosSecure={axiosSecure}
+              onNotify={showToast}
+            />
+
+            <BadgeUrlField
+              label="League Badge URL"
+              value={customForm.strLeagueBadge}
+              onChange={(val) => setCustomForm((p) => ({ ...p, strLeagueBadge: val }))}
+              axiosSecure={axiosSecure}
+              onNotify={showToast}
+            />
 
             <div>
-              <label className="block text-slate-500 mb-1">Away Badge URL</label>
+              <label className="block text-slate-500 mb-1">Custom URL Slug (optional)</label>
               <input
-                value={customForm.strAwayTeamBadge}
-                onChange={(e) =>
-                  setCustomForm((p) => ({ ...p, strAwayTeamBadge: e.target.value }))
-                }
-                placeholder="https://..."
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-500 mb-1">League Badge URL</label>
-              <input
-                value={customForm.strLeagueBadge}
-                onChange={(e) => setCustomForm((p) => ({ ...p, strLeagueBadge: e.target.value }))}
-                placeholder="https://..."
+                value={customForm.slug}
+                onChange={(e) => setCustomForm((p) => ({ ...p, slug: e.target.value }))}
+                placeholder="auto-generated if empty"
                 className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
@@ -1248,6 +1408,242 @@ const MatchesPage = () => {
           </form>
         </div>
       )}
+      {/* EDIT MATCH DETAILS MODAL */}
+      {editingDetails && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4 py-6 overflow-y-auto"
+          onClick={() => setEditingDetails(null)}
+        >
+          <form
+            onSubmit={handleSaveEditDetails}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-6 space-y-4 text-xs shadow-2xl my-auto"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Edit Match Details
+                </h2>
+                <p className="text-[11px] text-slate-400">{editingDetails.strEvent}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingDetails(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-500 mb-1">Sport *</label>
+                <select
+                  required
+                  value={editingDetails.sport}
+                  onChange={(e) =>
+                    setEditingDetails((p) => ({ ...p, sport: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                >
+                  {sports.map((s) => (
+                    <option key={s.slug} value={s.slug}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">League / Event Name</label>
+                <input
+                  value={editingDetails.strLeague}
+                  onChange={(e) =>
+                    setEditingDetails((p) => ({ ...p, strLeague: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">Home Team / Title *</label>
+                <input
+                  required
+                  value={editingDetails.strHomeTeam}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setEditingDetails((p) => ({
+                      ...p,
+                      strHomeTeam: val,
+                      strEvent: p.strAwayTeam.trim()
+                        ? `${val} vs ${p.strAwayTeam}`
+                        : val,
+                    }));
+                  }}
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">Away Team</label>
+                <input
+                  value={editingDetails.strAwayTeam}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setEditingDetails((p) => ({
+                      ...p,
+                      strAwayTeam: val,
+                      strEvent: val.trim()
+                        ? `${p.strHomeTeam} vs ${val}`
+                        : p.strHomeTeam,
+                    }));
+                  }}
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-slate-500 mb-1">Display Event Name *</label>
+                <input
+                  required
+                  value={editingDetails.strEvent}
+                  onChange={(e) =>
+                    setEditingDetails((p) => ({ ...p, strEvent: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-slate-500 mb-1">URL Slug *</label>
+                <input
+                  required
+                  value={editingDetails.slug}
+                  onChange={(e) =>
+                    setEditingDetails((p) => ({ ...p, slug: e.target.value }))
+                  }
+                  placeholder="e.g. real-madrid-vs-barcelona"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 font-mono text-[11px] text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <BadgeUrlField
+                label="Home Badge URL"
+                value={editingDetails.strHomeTeamBadge}
+                onChange={(val) =>
+                  setEditingDetails((p) => ({ ...p, strHomeTeamBadge: val }))
+                }
+                axiosSecure={axiosSecure}
+                onNotify={showToast}
+              />
+
+              <BadgeUrlField
+                label="Away Badge URL"
+                value={editingDetails.strAwayTeamBadge}
+                onChange={(val) =>
+                  setEditingDetails((p) => ({ ...p, strAwayTeamBadge: val }))
+                }
+                axiosSecure={axiosSecure}
+                onNotify={showToast}
+              />
+
+              <BadgeUrlField
+                label="League Badge URL"
+                value={editingDetails.strLeagueBadge}
+                onChange={(val) =>
+                  setEditingDetails((p) => ({ ...p, strLeagueBadge: val }))
+                }
+                axiosSecure={axiosSecure}
+                onNotify={showToast}
+              />
+
+              <div>
+                <label className="block text-slate-500 mb-1">Venue</label>
+                <input
+                  value={editingDetails.strVenue}
+                  onChange={(e) =>
+                    setEditingDetails((p) => ({ ...p, strVenue: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">Date *</label>
+                <input
+                  required
+                  type="date"
+                  value={editingDetails.dateEvent}
+                  onChange={(e) =>
+                    setEditingDetails((p) => ({ ...p, dateEvent: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">Time (HH:MM UTC)</label>
+                <input
+                  type="time"
+                  value={editingDetails.strTime}
+                  onChange={(e) =>
+                    setEditingDetails((p) => ({ ...p, strTime: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">Duration (Hours, optional)</label>
+                <input
+                  type="number"
+                  min={0.5}
+                  max={24}
+                  step={0.5}
+                  value={editingDetails.durationHours}
+                  onChange={(e) =>
+                    setEditingDetails((p) => ({ ...p, durationHours: e.target.value }))
+                  }
+                  placeholder={`Global default (${globalDurationHours}h)`}
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-end pb-2">
+                <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingDetails.isPublished)}
+                    onChange={(e) =>
+                      setEditingDetails((p) => ({ ...p, isPublished: e.target.checked }))
+                    }
+                    className="accent-[var(--accent)]"
+                  />
+                  Published on public website
+                </label>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingDetails(null)}
+                className="rounded-full border border-slate-200 dark:border-white/15 px-4 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={updateMatchMutation.isPending}
+                className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-1.5 text-xs font-bold text-slate-950 cursor-pointer"
+              >
+                {updateMatchMutation.isPending ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <ConfirmDeleteModal
         open={Boolean(deleteTarget)}
         title="Delete Match"

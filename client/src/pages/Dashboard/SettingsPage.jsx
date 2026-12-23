@@ -40,6 +40,12 @@ const SettingsPage = () => {
     expiryReminderDays: "5,2,1",
   });
   const [showBrevoKey, setShowBrevoKey] = useState(false);
+  const [sportsApiConfig, setSportsApiConfig] = useState({
+    tier: "free",
+    apiKey: "123",
+    baseUrl: "https://www.thesportsdb.com/api/v1/json",
+  });
+  const [showSportsKey, setShowSportsKey] = useState(false);
   const [testEmail, setTestEmail] = useState("");
   const [testEmailStatus, setTestEmailStatus] = useState({ type: "", text: "" });
   const [uploadStatus, setUploadStatus] = useState({ type: "", text: "" });
@@ -84,6 +90,15 @@ const SettingsPage = () => {
           senderName: siteSettings.smtpConfig.senderName || "ViaPlayCast",
           senderEmail: siteSettings.smtpConfig.senderEmail || "support@streamhubmedia.com",
           expiryReminderDays: siteSettings.smtpConfig.expiryReminderDays || "5,2,1",
+        });
+      }
+      if (siteSettings.sportsApiConfig) {
+        setSportsApiConfig({
+          tier: siteSettings.sportsApiConfig.tier === "paid" ? "paid" : "free",
+          apiKey: siteSettings.sportsApiConfig.apiKey || "123",
+          baseUrl:
+            siteSettings.sportsApiConfig.baseUrl ||
+            "https://www.thesportsdb.com/api/v1/json",
         });
       }
     }
@@ -356,6 +371,7 @@ const SettingsPage = () => {
                 .map((s) => s.trim())
                 .filter(Boolean),
               smtpConfig,
+              sportsApiConfig,
             });
           }}
           className="max-w-3xl space-y-6"
@@ -923,6 +939,113 @@ const SettingsPage = () => {
                   {testEmailStatus.text}
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Match API (TheSportsDB Free / Paid) */}
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#11151e] p-6 space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Match API (TheSportsDB)
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  Switch between Free public access and your Paid API key/link used by{" "}
+                  <span className="text-slate-300 font-semibold">Fetch from API</span>.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/10 p-1 bg-slate-50 dark:bg-[#0b0f17]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSportsApiConfig((p) => ({
+                      ...p,
+                      tier: "free",
+                      apiKey: "123",
+                    }))
+                  }
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                    sportsApiConfig.tier === "free"
+                      ? "bg-[var(--accent)] text-slate-950"
+                      : "text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  Free (123)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSportsApiConfig((p) => ({
+                      ...p,
+                      tier: "paid",
+                      apiKey: p.apiKey === "123" ? "" : p.apiKey,
+                    }))
+                  }
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                    sportsApiConfig.tier === "paid"
+                      ? "bg-[var(--accent)] text-slate-950"
+                      : "text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  Paid Key
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-500 mb-1">
+                  {sportsApiConfig.tier === "paid" ? "Paid API Key *" : "API Key (Free)"}
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type={showSportsKey ? "text" : "password"}
+                    disabled={sportsApiConfig.tier === "free"}
+                    value={sportsApiConfig.tier === "free" ? "123" : sportsApiConfig.apiKey}
+                    onChange={(e) =>
+                      setSportsApiConfig((p) => ({ ...p, apiKey: e.target.value }))
+                    }
+                    placeholder="Enter your TheSportsDB paid key"
+                    className="flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none disabled:opacity-60"
+                  />
+                  {sportsApiConfig.tier === "paid" && (
+                    <button
+                      type="button"
+                      onClick={() => setShowSportsKey((v) => !v)}
+                      className="rounded-xl border border-slate-200 dark:border-white/15 px-3 py-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:border-[var(--accent)] cursor-pointer shrink-0"
+                    >
+                      {showSportsKey ? "Hide" : "Show"}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-500 mb-1">API Base Link</label>
+                <input
+                  type="url"
+                  value={sportsApiConfig.baseUrl}
+                  onChange={(e) =>
+                    setSportsApiConfig((p) => ({ ...p, baseUrl: e.target.value }))
+                  }
+                  placeholder="https://www.thesportsdb.com/api/v1/json"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-3 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-300 break-all">
+              {(sportsApiConfig.baseUrl || "https://www.thesportsdb.com/api/v1/json").replace(
+                /\/+$/,
+                ""
+              )}
+              /
+              {sportsApiConfig.tier === "free"
+                ? "123"
+                : sportsApiConfig.apiKey
+                  ? "••••••"
+                  : "<api-key>"}
+              /eventsnextleague.php
             </div>
           </div>
 

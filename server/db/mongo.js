@@ -1,6 +1,7 @@
 const { MongoClient } = require("mongodb");
 const crypto = require("crypto");
 const { setDynamicOrigins } = require("../utils/origins");
+const { setSportsApiConfig } = require("../services/sportsdb");
 
 const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017";
 const DB_NAME = process.env.MONGO_DB || "centgo_iptv";
@@ -52,6 +53,12 @@ async function seedInitialData(database) {
     senderEmail: String(process.env.SMTP_SENDER_EMAIL || "support@streamhubmedia.com").trim(),
     expiryReminderDays: String(process.env.SUB_EXPIRY_REMINDER_DAYS || "5,2,1").trim(),
   };
+  const envSportsKey = String(process.env.THESPORTSDB_KEY || "123").trim() || "123";
+  const defaultSportsApiConfig = {
+    tier: envSportsKey === "123" ? "free" : "paid",
+    apiKey: envSportsKey,
+    baseUrl: "https://www.thesportsdb.com/api/v1/json",
+  };
   const defaultPricingHighlights = [
     "Monthly Premium Pass: 24/7 Free Customer Support",
     "Instant Account Activation",
@@ -87,8 +94,10 @@ async function seedInitialData(database) {
       themeColors: defaultThemeColors,
       allowedOrigins: [],
       smtpConfig: defaultSmtpConfig,
+      sportsApiConfig: defaultSportsApiConfig,
       updatedAt: new Date(),
     });
+    setSportsApiConfig(defaultSportsApiConfig);
   } else {
     const patch = {};
     if (!existingSettings.affiliateConfig) {
@@ -113,6 +122,9 @@ async function seedInitialData(database) {
     if (!existingSettings.smtpConfig) {
       patch.smtpConfig = defaultSmtpConfig;
     }
+    if (!existingSettings.sportsApiConfig) {
+      patch.sportsApiConfig = defaultSportsApiConfig;
+    }
     if (typeof existingSettings.matchDurationHours !== "number") {
       patch.matchDurationHours = 3;
     }
@@ -123,6 +135,7 @@ async function seedInitialData(database) {
     if (Array.isArray(existingSettings.allowedOrigins)) {
       setDynamicOrigins(existingSettings.allowedOrigins);
     }
+    setSportsApiConfig(existingSettings.sportsApiConfig || defaultSportsApiConfig);
   }
 
   // Ensure pricingplans collection is populated from site_settings.pricingPlans if empty
