@@ -54,7 +54,10 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
   const q = filter.trim().toLowerCase();
 
   const filteredTopAll = (data.topLeagues || []).filter(
-    (l) => !q || l.name.toLowerCase().includes(q) || l.country.toLowerCase().includes(q)
+    (l) =>
+      !q ||
+      String(l?.name || "").toLowerCase().includes(q) ||
+      String(l?.country || "").toLowerCase().includes(q)
   );
   const filteredTop =
     sport === "all" && !q ? filteredTopAll.slice(0, 6) : filteredTopAll;
@@ -62,8 +65,11 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
   const filteredCountries = (data.countries || [])
     .map((c) => ({
       ...c,
-      leagues: c.leagues.filter(
-        (l) => !q || l.name.toLowerCase().includes(q) || c.country.toLowerCase().includes(q)
+      leagues: (c.leagues || []).filter(
+        (l) =>
+          !q ||
+          String(l?.name || "").toLowerCase().includes(q) ||
+          String(c?.country || "").toLowerCase().includes(q)
       ),
     }))
     .filter((c) => c.leagues.length > 0);
@@ -74,6 +80,15 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
 
   const quickLeagues =
     (data.topLeagues || []).length > 0 ? data.topLeagues : data.leagues || [];
+
+  const getLeagueHref = (league) => {
+    if (sport === "all") {
+      return `/?league=${encodeURIComponent(league.slug)}`;
+    }
+    return `/cate/${league.sport || sport}/${league.slug}`;
+  };
+
+  const resetLeagueHref = sport === "all" ? "/" : `/cate/${sport}`;
 
   const renderSidebarSkeleton = () => (
     <div className="space-y-4 animate-pulse">
@@ -134,7 +149,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
               return (
                 <li key={league.id}>
                   <Link
-                    to={`/cate/${league.sport || sport}/${league.slug}`}
+                    to={getLeagueHref(league)}
                     onClick={onSelect}
                     className={`flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
                       isActive
@@ -175,7 +190,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
                     {group.leagues.map((l) => (
                       <li key={l.id || l._id}>
                         <Link
-                          to={`/cate/${l.sport || sport}/${l.slug}`}
+                          to={getLeagueHref(l)}
                           onClick={onSelect}
                           className={`flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
                             activeLeagueSlug === l.slug
@@ -216,7 +231,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
                 return (
                   <Link
                     key={league.id}
-                    to={`/cate/${league.sport || sport}/${league.slug}`}
+                    to={getLeagueHref(league)}
                     className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                       isActive
                         ? "bg-[var(--accent)] text-slate-950 font-semibold"
@@ -283,7 +298,7 @@ const LeaguesSidebar = ({ sport = "soccer", activeLeagueSlug = null }) => {
             </h2>
             {activeLeagueSlug && (
               <Link
-                to={`/cate/${sport}`}
+                to={resetLeagueHref}
                 className="text-xs font-medium text-[var(--accent)] hover:underline"
               >
                 All

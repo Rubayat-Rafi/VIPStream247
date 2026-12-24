@@ -22,7 +22,7 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     if (!hasLoadedSettings) return;
-    const href = faviconUrl || "/favicon.svg";
+    const href = faviconUrl || "/favicon.png";
     let link = document.querySelector('link[rel~="icon"]');
     if (!link) {
       link = document.createElement("link");

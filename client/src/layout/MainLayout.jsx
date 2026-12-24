@@ -5,7 +5,10 @@ import Navbar from "../components/Navbar/Navbar";
 import SearchModal from "../components/SearchModal/SearchModal";
 import { usePresenceHeartbeat } from "../hooks/usePresenceHeartbeat";
 import { useSiteSettings } from "../hooks/useSiteSettings";
-import { captureTrackingParams } from "../utils/checkoutUrl";
+import {
+  captureTrackingParams,
+  mergePersistedTrackingParams,
+} from "../utils/checkoutUrl";
 
 function AppShellSkeleton() {
   return (
@@ -67,10 +70,11 @@ const MainLayout = () => {
       const cleanPath = decodedPath.slice(0, ampIdx) || "/";
       const embeddedRaw = decodedPath.slice(ampIdx + 1);
       const searchRaw = location.search.replace(/^\?/, "");
-      const merged = new URLSearchParams(
+      const combined = new URLSearchParams(
         [embeddedRaw, searchRaw].filter(Boolean).join("&")
       );
-      captureTrackingParams(merged, affiliateConfig);
+      captureTrackingParams(combined, affiliateConfig);
+      const { params: merged } = mergePersistedTrackingParams(combined);
       const qs = merged.toString();
       navigate(`${cleanPath}${qs ? `?${qs}` : ""}${location.hash || ""}`, {
         replace: true,
@@ -80,6 +84,16 @@ const MainLayout = () => {
 
     const params = new URLSearchParams(location.search);
     captureTrackingParams(params, affiliateConfig);
+
+    if (!location.pathname.startsWith("/auth/reset")) {
+      const { params: merged, changed } = mergePersistedTrackingParams(params);
+      if (changed) {
+        const qs = merged.toString();
+        navigate(`${location.pathname}${qs ? `?${qs}` : ""}${location.hash || ""}`, {
+          replace: true,
+        });
+      }
+    }
   }, [location.pathname, location.search, location.hash, affiliateConfig, navigate]);
 
   if (!hasLoadedSettings && isLoading) {

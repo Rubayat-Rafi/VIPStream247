@@ -1,3 +1,14 @@
+const URL_TRACKING_KEY = "viaplaycast_url_tracking";
+export const TRACKING_PARAM_KEYS = [
+  "a",
+  "aff_sub3",
+  "pid",
+  "sub1",
+  "sub2",
+  "sub3",
+  "clickid",
+];
+
 const safeGet = (key) =>
   typeof window !== "undefined" ? localStorage.getItem(key) || "" : "";
 
@@ -7,14 +18,70 @@ const safeSet = (key, val) => {
   }
 };
 
+const readUrlTracking = () => {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = sessionStorage.getItem(URL_TRACKING_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeUrlTracking = (obj) => {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(URL_TRACKING_KEY, JSON.stringify(obj));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+/**
+ * Append any URL-captured tracking params that are missing from `searchParams`.
+ * Returns `{ params, changed }` without mutating keys already present in the URL.
+ */
+export const mergePersistedTrackingParams = (searchParams) => {
+  const merged = new URLSearchParams(searchParams || "");
+  const saved = readUrlTracking();
+  let changed = false;
+
+  for (const key of TRACKING_PARAM_KEYS) {
+    const val = saved[key];
+    if (val && !merged.get(key)) {
+      merged.set(key, String(val));
+      changed = true;
+    }
+  }
+
+  return { params: merged, changed };
+};
+
 /**
  * Capture incoming landing tracking parameters for both Offer18 (o18a)
- * and Affshub (go.php) formats into localStorage.
+ * and Affshub (go.php) formats into localStorage (checkout) and sessionStorage
+ * (so URL tracking params persist in the address bar across navigations).
  */
 export const captureTrackingParams = (searchParams, affiliateConfig = {}) => {
   if (typeof window === "undefined" || !searchParams) return;
 
   const getParam = (name) => String(searchParams.get(name) || "").trim();
+
+  // Persist exact keys that arrived in the URL so they stay in the URL across routes
+  const currentUrlTracking = readUrlTracking();
+  let urlTrackingChanged = false;
+  for (const key of TRACKING_PARAM_KEYS) {
+    const val = getParam(key);
+    if (val && currentUrlTracking[key] !== val) {
+      currentUrlTracking[key] = val;
+      urlTrackingChanged = true;
+    }
+  }
+  if (urlTrackingChanged) {
+    writeUrlTracking(currentUrlTracking);
+  }
 
   // Offer18 params
   const urlA = getParam("a");

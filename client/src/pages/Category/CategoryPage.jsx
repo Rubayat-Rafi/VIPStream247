@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import Container from "../../components/container/Container";
 import LeaguesSidebar from "../../components/LeaguesSidebar/LeaguesSidebar";
 import { useAxiosPublic } from "../../hooks/useAxiosPublic";
@@ -76,8 +76,12 @@ function TeamBadge({ src, name }) {
 
 const CategoryPage = () => {
   const { sport: rawSport = "all", leagueSlug: rawLeagueSlug = null } = useParams();
+  const [searchParams] = useSearchParams();
   const sport = String(rawSport || "all").split("&")[0] || "all";
-  const leagueSlug = rawLeagueSlug ? String(rawLeagueSlug).split("&")[0] || null : null;
+  const leagueFromQuery = String(searchParams.get("league") || "").split("&")[0].trim();
+  const leagueSlug = rawLeagueSlug
+    ? String(rawLeagueSlug).split("&")[0] || null
+    : leagueFromQuery || null;
   const axiosPublic = useAxiosPublic();
   const { brand, matchDurationHours } = useSiteSettings();
   const [selectedDate, setSelectedDate] = useState("all");
@@ -120,7 +124,10 @@ const CategoryPage = () => {
     activeLeague?.badge ||
     (sport !== "all" ? leagueData.topLeagues?.[0]?.badge || "" : "");
   const heroBanner =
-    activeSport?.bannerUrl || SPORT_BANNERS[sport] || SPORT_BANNERS.soccer;
+    activeSport?.bannerUrl ||
+    (activeLeague?.sport ? SPORT_BANNERS[activeLeague.sport] : null) ||
+    SPORT_BANNERS[sport] ||
+    SPORT_BANNERS.soccer;
 
   usePageMeta({
     title: `${heroTitle} Live Streams & Schedule — ${brand}`,

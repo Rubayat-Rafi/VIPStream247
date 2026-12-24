@@ -272,8 +272,12 @@ const CategoriesPage = () => {
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] text-lg">
               {homeForm.homeImageUrl ? (
                 <img
+                  key={homeForm.homeImageUrl}
                   src={homeForm.homeImageUrl}
                   alt="Home"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
                   className="h-6 w-6 object-contain"
                 />
               ) : (
