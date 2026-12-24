@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAxiosSecure } from "../../hooks/useAxiosSecure";
+import { useSiteSettings } from "../../hooks/useSiteSettings";
 import ConfirmDeleteModal from "../../components/ConfirmDeleteModal/ConfirmDeleteModal";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -9,6 +10,13 @@ const CategoriesPage = () => {
   const axiosSecure = useAxiosSecure();
   const queryClient = useQueryClient();
   const fileInputRef = useRef(null);
+  const homeFileInputRef = useRef(null);
+  const { homeIcon: savedHomeIcon, homeImageUrl: savedHomeImageUrl } = useSiteSettings();
+  const [homeDraft, setHomeDraft] = useState(null);
+  const homeForm = homeDraft || {
+    homeIcon: savedHomeIcon || "🏠",
+    homeImageUrl: savedHomeImageUrl || "",
+  };
 
   const [editingId, setEditingId] = useState(null);
   const [catName, setCatName] = useState("");
@@ -47,6 +55,69 @@ const CategoriesPage = () => {
   const invalidateSports = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-sports"] });
     queryClient.invalidateQueries({ queryKey: ["sports"] });
+  };
+
+  const uploadHomeImageMutation = useMutation({
+    mutationFn: (payload) => axiosSecure.post("/admin/upload-image", payload),
+    onSuccess: (res) => {
+      const url = res?.data?.url || "";
+      if (url) {
+        setHomeDraft((prev) => ({
+          ...(prev || homeForm),
+          homeImageUrl: url,
+        }));
+        showNotice("success", "Home icon image uploaded to CDN! Click Save Home Icon to publish.");
+      }
+    },
+    onError: (err) => {
+      showNotice("error", err?.response?.data?.error || "Failed to upload Home icon image.");
+    },
+    onSettled: () => {
+      if (homeFileInputRef.current) homeFileInputRef.current.value = "";
+    },
+  });
+
+  const saveHomeIconMutation = useMutation({
+    mutationFn: (payload) => axiosSecure.put("/admin/site-settings", payload),
+    onSuccess: (res) => {
+      const updated = res?.data?.settings;
+      if (updated) {
+        queryClient.setQueryData(["site-settings"], (old) =>
+          old
+            ? {
+                ...old,
+                homeIcon: updated.homeIcon || "🏠",
+                homeImageUrl: updated.homeImageUrl || "",
+              }
+            : old
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ["site-settings"], refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: ["admin-site-settings"], refetchType: "all" });
+      setHomeDraft(null);
+      showNotice("success", "Home tab icon updated!");
+    },
+    onError: (err) => {
+      showNotice("error", err?.response?.data?.error || "Failed to update Home tab icon.");
+    },
+  });
+
+  const handleHomeFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      showNotice("error", "Image must be 5 MB or smaller.");
+      if (homeFileInputRef.current) homeFileInputRef.current.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        uploadHomeImageMutation.mutate({ dataUrl: reader.result, fileName: file.name });
+      }
+    };
+    reader.onerror = () => showNotice("error", "Failed to read the selected image file.");
+    reader.readAsDataURL(file);
   };
 
   const uploadImageMutation = useMutation({
@@ -184,6 +255,113 @@ const CategoriesPage = () => {
           {feedback.text}
         </div>
       )}
+
+      {/* Home Tab Icon */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveHomeIconMutation.mutate({
+            homeIcon: String(homeForm.homeIcon || "").trim() || "🏠",
+            homeImageUrl: String(homeForm.homeImageUrl || "").trim(),
+          });
+        }}
+        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3 text-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] text-lg">
+              {homeForm.homeImageUrl ? (
+                <img
+                  src={homeForm.homeImageUrl}
+                  alt="Home"
+                  className="h-6 w-6 object-contain"
+                />
+              ) : (
+                homeForm.homeIcon || "🏠"
+              )}
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Home Tab Icon
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                Customize the emoji or upload a CDN icon image for the Home tab in the category bar.
+              </p>
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={saveHomeIconMutation.isPending || uploadHomeImageMutation.isPending}
+            className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 px-4 py-2 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
+          >
+            {saveHomeIconMutation.isPending ? "Saving..." : "Save Home Icon"}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-slate-500 mb-1">Emoji / Icon Fallback</label>
+            <input
+              value={homeForm.homeIcon}
+              onChange={(e) =>
+                setHomeDraft((prev) => ({
+                  ...(prev || homeForm),
+                  homeIcon: e.target.value,
+                }))
+              }
+              placeholder="🏠"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-slate-500 mb-1">Icon Image URL (Optional CDN)</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="url"
+                value={homeForm.homeImageUrl}
+                onChange={(e) =>
+                  setHomeDraft((prev) => ({
+                    ...(prev || homeForm),
+                    homeImageUrl: e.target.value,
+                  }))
+                }
+                placeholder="https://cdn.../home.png or upload"
+                className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+              <input
+                ref={homeFileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleHomeFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploadHomeImageMutation.isPending}
+                onClick={() => homeFileInputRef.current?.click()}
+                className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/5 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer shrink-0 disabled:opacity-50"
+              >
+                {uploadHomeImageMutation.isPending ? "Uploading..." : "Upload"}
+              </button>
+              {homeForm.homeImageUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setHomeDraft((prev) => ({
+                      ...(prev || homeForm),
+                      homeImageUrl: "",
+                    }))
+                  }
+                  className="rounded-xl border border-red-500/30 px-2.5 py-2 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer shrink-0"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </form>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <form

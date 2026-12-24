@@ -62,6 +62,8 @@ async function siteSettings(_req, res) {
     logoUrl: settings?.logoUrl || "",
     lightLogoUrl: settings?.lightLogoUrl || "",
     faviconUrl: settings?.faviconUrl || "",
+    homeIcon: settings?.homeIcon || "🏠",
+    homeImageUrl: settings?.homeImageUrl || "",
     showBrandText: Boolean(settings?.showBrandText),
     defaultTheme: settings?.defaultTheme || "dark",
     pricingPlans,
@@ -86,6 +88,9 @@ async function siteSettings(_req, res) {
         "Instant Activation! Check Your Email Inbox For Stream Access Details.",
     },
     affiliateConfig: {
+      provider: ["o18a", "affshub", "custom"].includes(settings?.affiliateConfig?.provider)
+        ? settings.affiliateConfig.provider
+        : "o18a",
       affiliateBase: settings?.affiliateConfig?.affiliateBase || "",
       affiliateM: settings?.affiliateConfig?.affiliateM || "",
       defaultAffiliateA: settings?.affiliateConfig?.defaultAffiliateA || "",
@@ -93,6 +98,16 @@ async function siteSettings(_req, res) {
         settings?.affiliateConfig?.defaultOfferId !== undefined
           ? String(settings.affiliateConfig.defaultOfferId)
           : "21965449",
+      affshubBase: settings?.affiliateConfig?.affshubBase || "https://go.affshub.com/go.php",
+      affshubOid:
+        settings?.affiliateConfig?.affshubOid !== undefined
+          ? String(settings.affiliateConfig.affshubOid)
+          : "200",
+      defaultPid: settings?.affiliateConfig?.defaultPid || "",
+      defaultSub1: settings?.affiliateConfig?.defaultSub1 || "",
+      defaultSub2: settings?.affiliateConfig?.defaultSub2 || "",
+      defaultSub3: settings?.affiliateConfig?.defaultSub3 || "",
+      customTemplate: settings?.affiliateConfig?.customTemplate || "",
     },
     trialConfig: {
       enabled: settings?.trialConfig?.enabled !== undefined ? Boolean(settings.trialConfig.enabled) : true,

@@ -37,7 +37,8 @@ function NavbarBrandLogo({ logoUrl, brand, showBrandText }) {
 const Navbar = () => {
   const { theme, toggleTheme, user, authLoading, logout, setSearchOpen } = useApp();
   const axiosPublic = useAxiosPublic();
-  const { brand, logoUrl, lightLogoUrl, showBrandText } = useSiteSettings();
+  const { brand, logoUrl, lightLogoUrl, homeIcon, homeImageUrl, showBrandText } =
+    useSiteSettings();
   const activeLogoUrl =
     theme === "light" ? lightLogoUrl || logoUrl : logoUrl || lightLogoUrl;
   const queryClient = useQueryClient();
@@ -335,7 +336,15 @@ const Navbar = () => {
                             : "border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26]"
                         }`}
                       >
-                        🏠
+                        {homeImageUrl ? (
+                          <img
+                            src={homeImageUrl}
+                            alt="Home"
+                            className="h-6 w-6 object-contain"
+                          />
+                        ) : (
+                          homeIcon || "🏠"
+                        )}
                       </span>
                       <span
                         className={`text-[10px] leading-tight truncate w-full ${
@@ -443,7 +452,15 @@ const Navbar = () => {
                     }`
                   }
                 >
-                  <span className="text-sm leading-none">🏠</span>
+                  {homeImageUrl ? (
+                    <img
+                      src={homeImageUrl}
+                      alt="Home"
+                      className="h-4 w-4 object-contain shrink-0"
+                    />
+                  ) : (
+                    <span className="text-sm leading-none">{homeIcon || "🏠"}</span>
+                  )}
                   <span>Home</span>
                 </NavLink>
 

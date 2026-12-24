@@ -1443,6 +1443,8 @@ async function updateSiteSettings(req, res) {
     logoUrl,
     lightLogoUrl,
     faviconUrl,
+    homeIcon,
+    homeImageUrl,
     showBrandText,
     pricingPlans,
     pricingContent,
@@ -1478,6 +1480,16 @@ async function updateSiteSettings(req, res) {
     }
     updates.faviconUrl = cleanFavicon;
   }
+  if (homeIcon !== undefined) {
+    updates.homeIcon = String(homeIcon).trim() || "🏠";
+  }
+  if (homeImageUrl !== undefined) {
+    const cleanHomeImg = String(homeImageUrl).trim();
+    if (cleanHomeImg && !isValidHttpUrl(cleanHomeImg)) {
+      return res.status(400).json({ error: "Home icon image URL must be a valid http(s) URL" });
+    }
+    updates.homeImageUrl = cleanHomeImg;
+  }
   if (showBrandText !== undefined) updates.showBrandText = Boolean(showBrandText);
   if (Array.isArray(pricingPlans)) {
     updates.pricingPlans = pricingPlans.map((p) => {
@@ -1504,11 +1516,39 @@ async function updateSiteSettings(req, res) {
     };
   }
   if (affiliateConfig && typeof affiliateConfig === "object") {
+    const rawProvider = String(affiliateConfig.provider || "o18a").trim().toLowerCase();
+    const provider = ["o18a", "affshub", "custom"].includes(rawProvider) ? rawProvider : "o18a";
+    const cleanAffiliateBase = String(affiliateConfig.affiliateBase || "").trim();
+    const cleanAffshubBase = String(affiliateConfig.affshubBase || "").trim();
+    const cleanCustomTemplate = String(affiliateConfig.customTemplate || "").trim();
+    if (cleanAffiliateBase && !isValidHttpUrl(cleanAffiliateBase)) {
+      return res
+        .status(400)
+        .json({ error: "Offer18 Affiliate Base URL must be a valid http(s) URL" });
+    }
+    if (cleanAffshubBase && !isValidHttpUrl(cleanAffshubBase)) {
+      return res
+        .status(400)
+        .json({ error: "Affshub Base URL must be a valid http(s) URL" });
+    }
+    if (cleanCustomTemplate && !/^https?:\/\//i.test(cleanCustomTemplate)) {
+      return res
+        .status(400)
+        .json({ error: "Custom URL template must start with http:// or https://" });
+    }
     updates.affiliateConfig = {
-      affiliateBase: String(affiliateConfig.affiliateBase || "").trim(),
+      provider,
+      affiliateBase: cleanAffiliateBase,
       affiliateM: String(affiliateConfig.affiliateM || "").trim(),
       defaultAffiliateA: String(affiliateConfig.defaultAffiliateA || "").trim(),
       defaultOfferId: String(affiliateConfig.defaultOfferId ?? "21965449").trim(),
+      affshubBase: cleanAffshubBase || "https://go.affshub.com/go.php",
+      affshubOid: String(affiliateConfig.affshubOid ?? "200").trim(),
+      defaultPid: String(affiliateConfig.defaultPid || "").trim(),
+      defaultSub1: String(affiliateConfig.defaultSub1 || "").trim(),
+      defaultSub2: String(affiliateConfig.defaultSub2 || "").trim(),
+      defaultSub3: String(affiliateConfig.defaultSub3 || "").trim(),
+      customTemplate: cleanCustomTemplate,
     };
   }
   if (trialConfig && typeof trialConfig === "object") {

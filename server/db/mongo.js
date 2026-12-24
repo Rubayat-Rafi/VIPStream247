@@ -28,10 +28,18 @@ async function seedInitialData(database) {
   const settingsCol = database.collection("site_settings");
   const existingSettings = await settingsCol.findOne({ _id: "default" });
   const defaultAffiliateConfig = {
+    provider: "o18a",
     affiliateBase: "",
     affiliateM: "",
     defaultAffiliateA: "",
     defaultOfferId: "21965449",
+    affshubBase: "https://go.affshub.com/go.php",
+    affshubOid: "200",
+    defaultPid: "",
+    defaultSub1: "",
+    defaultSub2: "",
+    defaultSub3: "",
+    customTemplate: "",
   };
   const defaultTrialConfig = {
     enabled: true,
@@ -84,6 +92,8 @@ async function seedInitialData(database) {
       logoUrl: "",
       lightLogoUrl: "",
       faviconUrl: "",
+      homeIcon: "🏠",
+      homeImageUrl: "",
       showBrandText: false,
       defaultTheme: "dark",
       matchDurationHours: 3,
@@ -102,8 +112,19 @@ async function seedInitialData(database) {
     const patch = {};
     if (!existingSettings.affiliateConfig) {
       patch.affiliateConfig = defaultAffiliateConfig;
-    } else if (existingSettings.affiliateConfig.defaultOfferId === undefined) {
-      patch["affiliateConfig.defaultOfferId"] = "21965449";
+    } else {
+      if (existingSettings.affiliateConfig.defaultOfferId === undefined) {
+        patch["affiliateConfig.defaultOfferId"] = "21965449";
+      }
+      if (existingSettings.affiliateConfig.provider === undefined) {
+        patch["affiliateConfig.provider"] = "o18a";
+      }
+      if (existingSettings.affiliateConfig.affshubBase === undefined) {
+        patch["affiliateConfig.affshubBase"] = "https://go.affshub.com/go.php";
+      }
+      if (existingSettings.affiliateConfig.affshubOid === undefined) {
+        patch["affiliateConfig.affshubOid"] = "200";
+      }
     }
     if (!existingSettings.trialConfig) {
       patch.trialConfig = defaultTrialConfig;
@@ -124,6 +145,12 @@ async function seedInitialData(database) {
     }
     if (!existingSettings.sportsApiConfig) {
       patch.sportsApiConfig = defaultSportsApiConfig;
+    }
+    if (existingSettings.homeIcon === undefined) {
+      patch.homeIcon = "🏠";
+    }
+    if (existingSettings.homeImageUrl === undefined) {
+      patch.homeImageUrl = "";
     }
     if (typeof existingSettings.matchDurationHours !== "number") {
       patch.matchDurationHours = 3;

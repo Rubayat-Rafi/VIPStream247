@@ -157,7 +157,8 @@ async function logout(req, res) {
 }
 
 async function recordPlanClick(req, res) {
-  const { planId, planName, offerId, price, a, aff_sub3 } = req.body || {};
+  const { planId, planName, offerId, price, a, aff_sub3, pid, sub1, sub2, sub3, clickid } =
+    req.body || {};
   const db = getDb();
   const normalizedEmail = String(req.user.email || "").trim().toLowerCase();
   const now = new Date();
@@ -180,6 +181,11 @@ async function recordPlanClick(req, res) {
           : null,
     a: String(a || ""),
     aff_sub3: String(aff_sub3 || ""),
+    pid: String(pid || ""),
+    sub1: String(sub1 || ""),
+    sub2: String(sub2 || ""),
+    sub3: String(sub3 || ""),
+    clickid: String(clickid || ""),
     clickedAt: now,
   };
 

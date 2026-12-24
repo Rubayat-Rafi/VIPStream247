@@ -33,6 +33,42 @@
       rel="stylesheet"
     />
     <title>ViaPlayCast — Live Sports Streaming</title>
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem("centgo_theme") || "dark";
+          var root = document.documentElement;
+          if (theme === "light") {
+            root.classList.remove("dark");
+          } else {
+            root.classList.add("dark");
+          }
+          var raw = localStorage.getItem("viaplaycast_site_settings");
+          if (raw) {
+            var s = JSON.parse(raw);
+            var c = s && s.themeColors;
+            if (c) {
+              if (c.accentColor) root.style.setProperty("--accent", c.accentColor);
+              if (c.accentHoverColor) root.style.setProperty("--accent-hover", c.accentHoverColor);
+              if (theme === "dark") {
+                if (c.darkBgPrimary) root.style.setProperty("--bg-primary", c.darkBgPrimary);
+                if (c.darkBgSurface) root.style.setProperty("--bg-surface", c.darkBgSurface);
+              } else {
+                if (c.lightBgPrimary) root.style.setProperty("--bg-primary", c.lightBgPrimary);
+                if (c.lightBgSurface) root.style.setProperty("--bg-surface", c.lightBgSurface);
+              }
+            }
+            if (s && s.faviconUrl) {
+              var link = document.querySelector('link[rel~="icon"]');
+              if (link) link.setAttribute("href", s.faviconUrl);
+            }
+            if (s && s.brand) {
+              document.title = s.tagline ? s.brand + " — " + s.tagline : s.brand;
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="font-sans antialiased">
     <div id="root"></div>

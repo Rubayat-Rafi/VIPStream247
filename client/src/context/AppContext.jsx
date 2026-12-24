@@ -13,13 +13,15 @@ export function AppProvider({ children }) {
     Boolean(localStorage.getItem("centgo_token"))
   );
   const [searchOpen, setSearchOpen] = useState(false);
-  const { brand, tagline, faviconUrl, themeColors } = useSiteSettings();
+  const { brand, tagline, faviconUrl, themeColors, hasLoadedSettings } = useSiteSettings();
 
   useEffect(() => {
+    if (!hasLoadedSettings) return;
     document.title = tagline ? `${brand} — ${tagline}` : brand;
-  }, [brand, tagline]);
+  }, [brand, tagline, hasLoadedSettings]);
 
   useEffect(() => {
+    if (!hasLoadedSettings) return;
     const href = faviconUrl || "/favicon.svg";
     let link = document.querySelector('link[rel~="icon"]');
     if (!link) {
@@ -30,20 +32,33 @@ export function AppProvider({ children }) {
     if (link.getAttribute("href") !== href) {
       link.setAttribute("href", href);
     }
-  }, [faviconUrl]);
+  }, [faviconUrl, hasLoadedSettings]);
 
   useEffect(() => {
+    if (!hasLoadedSettings) return;
     const root = document.documentElement;
-    root.style.setProperty("--accent", themeColors?.accentColor || "#16c75a");
-    root.style.setProperty("--accent-hover", themeColors?.accentHoverColor || "#19d863");
-    if (theme === "dark") {
-      root.style.setProperty("--bg-primary", themeColors?.darkBgPrimary || "#0b0f17");
-      root.style.setProperty("--bg-surface", themeColors?.darkBgSurface || "#11151e");
-    } else {
-      root.style.setProperty("--bg-primary", themeColors?.lightBgPrimary || "#f8fafc");
-      root.style.setProperty("--bg-surface", themeColors?.lightBgSurface || "#ffffff");
+    if (themeColors?.accentColor) {
+      root.style.setProperty("--accent", themeColors.accentColor);
     }
-  }, [theme, themeColors]);
+    if (themeColors?.accentHoverColor) {
+      root.style.setProperty("--accent-hover", themeColors.accentHoverColor);
+    }
+    if (theme === "dark") {
+      if (themeColors?.darkBgPrimary) {
+        root.style.setProperty("--bg-primary", themeColors.darkBgPrimary);
+      }
+      if (themeColors?.darkBgSurface) {
+        root.style.setProperty("--bg-surface", themeColors.darkBgSurface);
+      }
+    } else {
+      if (themeColors?.lightBgPrimary) {
+        root.style.setProperty("--bg-primary", themeColors.lightBgPrimary);
+      }
+      if (themeColors?.lightBgSurface) {
+        root.style.setProperty("--bg-surface", themeColors.lightBgSurface);
+      }
+    }
+  }, [theme, themeColors, hasLoadedSettings]);
 
   useEffect(() => {
     const root = document.documentElement;

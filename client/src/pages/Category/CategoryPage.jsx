@@ -75,7 +75,9 @@ function TeamBadge({ src, name }) {
 }
 
 const CategoryPage = () => {
-  const { sport = "all", leagueSlug = null } = useParams();
+  const { sport: rawSport = "all", leagueSlug: rawLeagueSlug = null } = useParams();
+  const sport = String(rawSport || "all").split("&")[0] || "all";
+  const leagueSlug = rawLeagueSlug ? String(rawLeagueSlug).split("&")[0] || null : null;
   const axiosPublic = useAxiosPublic();
   const { brand, matchDurationHours } = useSiteSettings();
   const [selectedDate, setSelectedDate] = useState("all");

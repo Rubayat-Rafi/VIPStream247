@@ -6,11 +6,33 @@ import { buildAffiliateUrl } from "../../utils/checkoutUrl";
 import ConfirmDeleteModal from "../../components/ConfirmDeleteModal/ConfirmDeleteModal";
 
 const EMPTY_AFFILIATE = {
+  provider: "o18a",
   affiliateBase: "",
   affiliateM: "",
   defaultAffiliateA: "",
   defaultOfferId: "21965449",
+  affshubBase: "https://go.affshub.com/go.php",
+  affshubOid: "200",
+  defaultPid: "",
+  defaultSub1: "",
+  defaultSub2: "",
+  defaultSub3: "",
+  customTemplate: "",
 };
+
+const CUSTOM_TEMPLATE_PLACEHOLDERS = [
+  "{oid}",
+  "{o}",
+  "{m}",
+  "{a}",
+  "{aff_sub3}",
+  "{pid}",
+  "{sub1}",
+  "{sub2}",
+  "{sub3}",
+  "{clickid}",
+  "{email}",
+];
 
 const DEFAULT_PRICING_HIGHLIGHTS = [
   "Monthly Premium Pass: 24/7 Free Customer Support",
@@ -46,7 +68,9 @@ const EMPTY_FORM = {
   deviceLimit: "1",
   featuresText: DEFAULT_FEATURES_TEXT,
   badge: "",
+  affiliateProvider: "",
   offerId: "",
+  affiliatePid: "",
   affiliateBase: "",
   affiliateM: "",
 };
@@ -68,7 +92,10 @@ const PricingManagePage = () => {
   });
 
   const plans = settings?.pricingPlans || [];
-  const savedAffiliate = settings?.affiliateConfig || EMPTY_AFFILIATE;
+  const savedAffiliate = {
+    ...EMPTY_AFFILIATE,
+    ...(settings?.affiliateConfig || {}),
+  };
   const affiliateForm = affiliateDraft || savedAffiliate;
   const savedContent = {
     ...EMPTY_PRICING_CONTENT,
@@ -199,10 +226,21 @@ const PricingManagePage = () => {
   const handleSaveAffiliate = (e) => {
     e.preventDefault();
     saveAffiliateMutation.mutate({
+      provider: ["o18a", "affshub", "custom"].includes(affiliateForm.provider)
+        ? affiliateForm.provider
+        : "o18a",
       affiliateBase: String(affiliateForm.affiliateBase || "").trim(),
       affiliateM: String(affiliateForm.affiliateM || "").trim(),
       defaultAffiliateA: String(affiliateForm.defaultAffiliateA || "").trim(),
       defaultOfferId: String(affiliateForm.defaultOfferId ?? "21965449").trim(),
+      affshubBase:
+        String(affiliateForm.affshubBase || "").trim() || "https://go.affshub.com/go.php",
+      affshubOid: String(affiliateForm.affshubOid ?? "200").trim(),
+      defaultPid: String(affiliateForm.defaultPid || "").trim(),
+      defaultSub1: String(affiliateForm.defaultSub1 || "").trim(),
+      defaultSub2: String(affiliateForm.defaultSub2 || "").trim(),
+      defaultSub3: String(affiliateForm.defaultSub3 || "").trim(),
+      customTemplate: String(affiliateForm.customTemplate || "").trim(),
     });
   };
 
@@ -227,7 +265,9 @@ const PricingManagePage = () => {
       durationDays: Number(form.durationDays) || 30,
       deviceLimit: Math.max(1, Number(form.deviceLimit) || 1),
       badge: form.badge.trim() || null,
+      affiliateProvider: form.affiliateProvider || "",
       offerId: form.offerId.trim(),
+      affiliatePid: form.affiliatePid.trim(),
       affiliateBase: form.affiliateBase.trim(),
       affiliateM: form.affiliateM.trim(),
       features: String(form.featuresText || "")
@@ -269,7 +309,9 @@ const PricingManagePage = () => {
           ? p.features.join("\n")
           : DEFAULT_FEATURES_TEXT,
       badge: p.badge || "",
+      affiliateProvider: p.affiliateProvider || "",
       offerId: p.offerId || "",
+      affiliatePid: p.affiliatePid || "",
       affiliateBase: p.affiliateBase || "",
       affiliateM: p.affiliateM || "",
     });
@@ -279,11 +321,32 @@ const PricingManagePage = () => {
     savePlansMutation.mutate(plans.filter((p) => p.id !== id));
   };
 
+  const activeProvider = ["o18a", "affshub", "custom"].includes(affiliateForm.provider)
+    ? affiliateForm.provider
+    : "o18a";
+
+  const demoOverrides = {
+    a: affiliateForm.defaultAffiliateA || "DEMO_A",
+    aff_sub3: "event",
+    pid: affiliateForm.defaultPid || "10114",
+    sub1: affiliateForm.defaultSub1 || "DEMO_SUB1",
+    sub2: affiliateForm.defaultSub2 || "DEMO_SUB2",
+    sub3: affiliateForm.defaultSub3 || "DEMO_SUB3",
+    clickid: "DEMO_CLICK",
+  };
+
+  const globalPreviewUrl = buildAffiliateUrl(
+    {},
+    "user@example.com",
+    { ...affiliateForm, provider: activeProvider },
+    demoOverrides
+  );
+
   const previewUrl = buildAffiliateUrl(
     form,
     "user@example.com",
-    affiliateForm,
-    affiliateForm.defaultAffiliateA || "DEMO_A"
+    { ...affiliateForm, provider: activeProvider },
+    demoOverrides
   );
 
   const rawApiBase = (
@@ -331,9 +394,12 @@ const PricingManagePage = () => {
               Global Affiliate Checkout Settings
             </h2>
             <p className="text-[11px] text-slate-400">
-              Used by every plan unless overridden on an individual plan below. Landing{" "}
-              <code className="text-[var(--accent)]">?a=</code> and{" "}
-              <code className="text-[var(--accent)]">?aff_sub3=</code> params are captured automatically.
+              Both formats are saved independently so you can switch any time. Landing{" "}
+              <code className="text-[var(--accent)]">a</code>,{" "}
+              <code className="text-[var(--accent)]">aff_sub3</code>,{" "}
+              <code className="text-[var(--accent)]">pid</code>,{" "}
+              <code className="text-[var(--accent)]">sub1–sub3</code>, and{" "}
+              <code className="text-[var(--accent)]">clickid</code> params are captured automatically.
             </p>
           </div>
           <button
@@ -345,44 +411,176 @@ const PricingManagePage = () => {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div>
-            <label className="block text-slate-500 mb-1">Affiliate Base URL</label>
-            <input
-              type="text"
-              value={affiliateForm.affiliateBase || ""}
-              onChange={(e) => handleAffiliateChange("affiliateBase", e.target.value)}
-              placeholder="https://affshubnet247.o18a.com/c"
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-            />
+        {/* Provider / Format Switcher */}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {[
+            { id: "o18a", label: "Offer18 (o18a)" },
+            { id: "affshub", label: "Affshub (go.php)" },
+            { id: "custom", label: "Custom Template" },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => handleAffiliateChange("provider", opt.id)}
+              className={`rounded-full px-3.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                activeProvider === opt.id
+                  ? "bg-[var(--accent)] text-slate-950"
+                  : "border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#161b26] text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/60"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {activeProvider === "o18a" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label className="block text-slate-500 mb-1">Affiliate Base URL</label>
+              <input
+                type="text"
+                value={affiliateForm.affiliateBase || ""}
+                onChange={(e) => handleAffiliateChange("affiliateBase", e.target.value)}
+                placeholder="https://affshubs.o18a.com/c"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">Default OID (param o)</label>
+              <input
+                value={affiliateForm.defaultOfferId ?? "21965449"}
+                onChange={(e) => handleAffiliateChange("defaultOfferId", e.target.value)}
+                placeholder="21965449"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">Affiliate M (param m)</label>
+              <input
+                value={affiliateForm.affiliateM || ""}
+                onChange={(e) => handleAffiliateChange("affiliateM", e.target.value)}
+                placeholder="e.g. 456"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">Default Affiliate A (fallback)</label>
+              <input
+                value={affiliateForm.defaultAffiliateA || ""}
+                onChange={(e) => handleAffiliateChange("defaultAffiliateA", e.target.value)}
+                placeholder="e.g. 229014"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-slate-500 mb-1">Default OID (param o)</label>
-            <input
-              value={affiliateForm.defaultOfferId ?? "21965449"}
-              onChange={(e) => handleAffiliateChange("defaultOfferId", e.target.value)}
-              placeholder="21965449"
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-            />
+        )}
+
+        {activeProvider === "affshub" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+            <div className="lg:col-span-2">
+              <label className="block text-slate-500 mb-1">Affshub Base URL</label>
+              <input
+                type="text"
+                value={affiliateForm.affshubBase || ""}
+                onChange={(e) => handleAffiliateChange("affshubBase", e.target.value)}
+                placeholder="https://go.affshub.com/go.php or https://go.affshub.fun/go.php"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">Default OID (param oid)</label>
+              <input
+                value={affiliateForm.affshubOid ?? "200"}
+                onChange={(e) => handleAffiliateChange("affshubOid", e.target.value)}
+                placeholder="200"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">Default PID (param pid)</label>
+              <input
+                value={affiliateForm.defaultPid || ""}
+                onChange={(e) => handleAffiliateChange("defaultPid", e.target.value)}
+                placeholder="e.g. 10114"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">Default sub1 (fallback)</label>
+              <input
+                value={affiliateForm.defaultSub1 || ""}
+                onChange={(e) => handleAffiliateChange("defaultSub1", e.target.value)}
+                placeholder="Uses URL sub1 / clickid first"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">Default sub2 (fallback)</label>
+              <input
+                value={affiliateForm.defaultSub2 || ""}
+                onChange={(e) => handleAffiliateChange("defaultSub2", e.target.value)}
+                placeholder="Uses URL sub2 first"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">Default sub3 (fallback)</label>
+              <input
+                value={affiliateForm.defaultSub3 || ""}
+                onChange={(e) => handleAffiliateChange("defaultSub3", e.target.value)}
+                placeholder="Uses URL sub3 / clickid / aff_sub3 first"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-slate-500 mb-1">Affiliate M (param m)</label>
-            <input
-              value={affiliateForm.affiliateM || ""}
-              onChange={(e) => handleAffiliateChange("affiliateM", e.target.value)}
-              placeholder="e.g. 456"
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-            />
+        )}
+
+        {activeProvider === "custom" && (
+          <div className="space-y-2.5 text-xs">
+            <div>
+              <label className="block text-slate-500 mb-1">Custom URL Template</label>
+              <input
+                type="text"
+                value={affiliateForm.customTemplate || ""}
+                onChange={(e) => handleAffiliateChange("customTemplate", e.target.value)}
+                placeholder="https://go.affshub.fun/go.php?oid={oid}&pid={pid}&sub1={sub1}&sub3={sub3}&sub6={email}"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 font-mono text-[11px] text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] text-slate-400 mr-1">Insert placeholder:</span>
+              {CUSTOM_TEMPLATE_PLACEHOLDERS.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() =>
+                    handleAffiliateChange(
+                      "customTemplate",
+                      `${affiliateForm.customTemplate || ""}${tag}`
+                    )
+                  }
+                  className="rounded-md border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] px-2 py-0.5 font-mono text-[10px] text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer"
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
           </div>
-          <div>
-            <label className="block text-slate-500 mb-1">Default Affiliate A (fallback)</label>
-            <input
-              value={affiliateForm.defaultAffiliateA || ""}
-              onChange={(e) => handleAffiliateChange("defaultAffiliateA", e.target.value)}
-              placeholder="e.g. 229014"
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-            />
+        )}
+
+        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] p-3 space-y-1">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Global Checkout URL Live Preview
           </div>
+          {globalPreviewUrl ? (
+            <p className="text-[11px] text-[var(--accent)] break-all font-mono">
+              {globalPreviewUrl}
+            </p>
+          ) : (
+            <p className="text-[11px] text-slate-400">
+              Enter a base URL or template above to preview the generated checkout link.
+            </p>
+          )}
         </div>
       </form>
 
@@ -609,30 +807,55 @@ const PricingManagePage = () => {
               </div>
 
               <div>
-                <label className="block text-slate-500 mb-1">Offer ID (Optional)</label>
-                <input
-                  value={form.offerId}
-                  onChange={(e) => setForm({ ...form, offerId: e.target.value })}
-                  placeholder="e.g. 21965449"
+                <label className="block text-slate-500 mb-1">Provider Override</label>
+                <select
+                  value={form.affiliateProvider}
+                  onChange={(e) => setForm({ ...form, affiliateProvider: e.target.value })}
                   className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-                />
+                >
+                  <option value="">Use Global Setting ({activeProvider})</option>
+                  <option value="o18a">Offer18 (o18a)</option>
+                  <option value="affshub">Affshub (go.php)</option>
+                  <option value="custom">Custom Template</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-slate-500 mb-1">Offer ID (o / oid)</label>
+                  <input
+                    value={form.offerId}
+                    onChange={(e) => setForm({ ...form, offerId: e.target.value })}
+                    placeholder="e.g. 21965449 / 200"
+                    className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-500 mb-1">Custom PID (Affshub)</label>
+                  <input
+                    value={form.affiliatePid}
+                    onChange={(e) => setForm({ ...form, affiliatePid: e.target.value })}
+                    placeholder="e.g. 10114"
+                    className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="block text-slate-500 mb-1">
-                  Custom Affiliate Base URL (Optional)
+                  Custom Affiliate Base URL / Template (Optional)
                 </label>
                 <input
                   type="text"
                   value={form.affiliateBase}
                   onChange={(e) => setForm({ ...form, affiliateBase: e.target.value })}
-                  placeholder="Overrides global base URL"
+                  placeholder="Overrides global base URL or custom template"
                   className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-500 mb-1">Custom Affiliate M (Optional)</label>
+                <label className="block text-slate-500 mb-1">Custom Affiliate M (Offer18)</label>
                 <input
                   value={form.affiliateM}
                   onChange={(e) => setForm({ ...form, affiliateM: e.target.value })}

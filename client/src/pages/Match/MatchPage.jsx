@@ -96,7 +96,8 @@ function MatchBackdrop({ event, hasAwayTeam }) {
 }
 
 const MatchPage = () => {
-  const { slug } = useParams();
+  const { slug: rawSlug } = useParams();
+  const slug = rawSlug ? String(rawSlug).split("&")[0] : "";
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useApp();
   const axiosPublic = useAxiosPublic();
