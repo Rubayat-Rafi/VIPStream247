@@ -460,6 +460,16 @@ const MatchPage = () => {
                           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                             Upgrade to a plan to keep watching live.
                           </p>
+                          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] sm:text-xs text-slate-200">
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="text-[var(--accent)] font-bold">✓</span>
+                              One-time payment
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="text-[var(--accent)] font-bold">✓</span>
+                              Instant access
+                            </span>
+                          </div>
                           <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
                             <Link
                               to="/price"
