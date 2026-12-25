@@ -153,9 +153,9 @@ async function getEventDetail(req, res) {
       settings?.trialConfig?.enabled !== undefined ? Boolean(settings.trialConfig.enabled) : true;
     const trialSeconds = Number(settings?.trialConfig?.durationSeconds) || 60;
 
-    if (!trialEnabled || !isLive || allSources.length === 0) {
+    if (!trialEnabled) {
       trial = {
-        enabled: trialEnabled,
+        enabled: false,
         durationSeconds: trialSeconds,
         remainingSeconds: 0,
         used: false,
@@ -173,7 +173,29 @@ async function getEventDetail(req, res) {
       const existingTrial = await trialsCol.findOne({ $or: orClauses });
       const nowMs = Date.now();
 
-      if (!existingTrial) {
+      if (existingTrial) {
+        const expMs = new Date(existingTrial.expiresAt).getTime();
+        if (expMs > nowMs) {
+          const remainingSeconds = Math.max(0, Math.ceil((expMs - nowMs) / 1000));
+          trial = {
+            enabled: true,
+            durationSeconds: trialSeconds,
+            remainingSeconds,
+            used: remainingSeconds === 0,
+            expiresAt: existingTrial.expiresAt,
+          };
+          canAccess = Boolean(isLive && allSources.length > 0 && remainingSeconds > 0);
+        } else {
+          trial = {
+            enabled: true,
+            durationSeconds: trialSeconds,
+            remainingSeconds: 0,
+            used: true,
+            expiresAt: existingTrial.expiresAt,
+          };
+          canAccess = false;
+        }
+      } else if (isLive && allSources.length > 0) {
         const startedAt = new Date(nowMs);
         const expiresAt = new Date(nowMs + trialSeconds * 1000);
         await trialsCol.insertOne({
@@ -192,27 +214,14 @@ async function getEventDetail(req, res) {
         };
         canAccess = true;
       } else {
-        const expMs = new Date(existingTrial.expiresAt).getTime();
-        if (expMs > nowMs) {
-          const remainingSeconds = Math.max(0, Math.ceil((expMs - nowMs) / 1000));
-          trial = {
-            enabled: true,
-            durationSeconds: trialSeconds,
-            remainingSeconds,
-            used: remainingSeconds === 0,
-            expiresAt: existingTrial.expiresAt,
-          };
-          canAccess = remainingSeconds > 0;
-        } else {
-          trial = {
-            enabled: true,
-            durationSeconds: trialSeconds,
-            remainingSeconds: 0,
-            used: true,
-            expiresAt: existingTrial.expiresAt,
-          };
-          canAccess = false;
-        }
+        trial = {
+          enabled: true,
+          durationSeconds: trialSeconds,
+          remainingSeconds: 0,
+          used: false,
+          expiresAt: null,
+        };
+        canAccess = false;
       }
     }
   }
