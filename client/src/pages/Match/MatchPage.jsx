@@ -57,6 +57,21 @@ function buildAutoplayUrl(rawUrl) {
   }
 }
 
+function PlanPerks() {
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] sm:text-xs text-slate-200">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="text-[var(--accent)] font-bold">✓</span>
+        One-time payment
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="text-[var(--accent)] font-bold">✓</span>
+        Instant access
+      </span>
+    </div>
+  );
+}
+
 function MatchBackdrop({ event, hasAwayTeam }) {
   const [bgFailed, setBgFailed] = useState(false);
 
@@ -444,6 +459,7 @@ const MatchPage = () => {
                           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                             Renew your plan to continue watching live streams.
                           </p>
+                          <PlanPerks />
                           <Link
                             to="/price"
                             className="mt-2 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
@@ -460,16 +476,7 @@ const MatchPage = () => {
                           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                             Upgrade to a plan to keep watching live.
                           </p>
-                          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] sm:text-xs text-slate-200">
-                            <span className="inline-flex items-center gap-1.5">
-                              <span className="text-[var(--accent)] font-bold">✓</span>
-                              One-time payment
-                            </span>
-                            <span className="inline-flex items-center gap-1.5">
-                              <span className="text-[var(--accent)] font-bold">✓</span>
-                              Instant access
-                            </span>
-                          </div>
+                          <PlanPerks />
                           <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
                             <Link
                               to="/price"
@@ -494,6 +501,7 @@ const MatchPage = () => {
                           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                             Premium streams play for subscribers with an active plan.
                           </p>
+                          <PlanPerks />
                           <Link
                             to="/price"
                             className="mt-1.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
