@@ -66,12 +66,17 @@ async function listSportsForAdmin(_req, res) {
 }
 
 async function createSport(req, res) {
-  const { name, slug, dbSport, icon, imageUrl, primary, isHidden, order } = req.body || {};
+  const { name, slug, dbSport, icon, imageUrl, bannerUrl, primary, isHidden, order } =
+    req.body || {};
   if (!name) return res.status(400).json({ error: "Category name is required" });
 
   const cleanImage = imageUrl ? String(imageUrl).trim() : "";
   if (cleanImage && !isValidHttpUrl(cleanImage)) {
     return res.status(400).json({ error: "Category image URL must be a valid http(s) URL" });
+  }
+  const cleanBanner = bannerUrl ? String(bannerUrl).trim() : "";
+  if (cleanBanner && !isValidHttpUrl(cleanBanner)) {
+    return res.status(400).json({ error: "Category banner URL must be a valid http(s) URL" });
   }
 
   const finalSlug = slug ? slugify(slug) : slugify(name);
@@ -85,6 +90,7 @@ async function createSport(req, res) {
     dbSport: (dbSport || name).trim(),
     icon: icon || "🏆",
     imageUrl: cleanImage,
+    bannerUrl: cleanBanner,
     primary: primary !== undefined ? Boolean(primary) : true,
     isHidden: Boolean(isHidden),
     order: Number(order) || 99,
@@ -100,7 +106,8 @@ async function updateSport(req, res) {
   const objId = toObjectId(req.params.id);
   if (!objId) return res.status(400).json({ error: "Invalid category ID" });
 
-  const { name, slug, dbSport, icon, imageUrl, primary, isHidden, order } = req.body || {};
+  const { name, slug, dbSport, icon, imageUrl, bannerUrl, primary, isHidden, order } =
+    req.body || {};
   const updates = {};
   if (name !== undefined) updates.name = name.trim();
   if (slug !== undefined) updates.slug = slugify(slug);
@@ -112,6 +119,13 @@ async function updateSport(req, res) {
       return res.status(400).json({ error: "Category image URL must be a valid http(s) URL" });
     }
     updates.imageUrl = cleanImage;
+  }
+  if (bannerUrl !== undefined) {
+    const cleanBanner = String(bannerUrl || "").trim();
+    if (cleanBanner && !isValidHttpUrl(cleanBanner)) {
+      return res.status(400).json({ error: "Category banner URL must be a valid http(s) URL" });
+    }
+    updates.bannerUrl = cleanBanner;
   }
   if (primary !== undefined) updates.primary = Boolean(primary);
   if (isHidden !== undefined) updates.isHidden = Boolean(isHidden);
@@ -1445,6 +1459,7 @@ async function updateSiteSettings(req, res) {
     faviconUrl,
     homeIcon,
     homeImageUrl,
+    homeBannerUrl,
     showBrandText,
     pricingPlans,
     pricingContent,
@@ -1489,6 +1504,13 @@ async function updateSiteSettings(req, res) {
       return res.status(400).json({ error: "Home icon image URL must be a valid http(s) URL" });
     }
     updates.homeImageUrl = cleanHomeImg;
+  }
+  if (homeBannerUrl !== undefined) {
+    const cleanHomeBanner = String(homeBannerUrl).trim();
+    if (cleanHomeBanner && !isValidHttpUrl(cleanHomeBanner)) {
+      return res.status(400).json({ error: "Home banner URL must be a valid http(s) URL" });
+    }
+    updates.homeBannerUrl = cleanHomeBanner;
   }
   if (showBrandText !== undefined) updates.showBrandText = Boolean(showBrandText);
   if (Array.isArray(pricingPlans)) {

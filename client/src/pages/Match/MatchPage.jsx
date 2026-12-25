@@ -458,19 +458,18 @@ const MatchPage = () => {
                             Your free trial has ended
                           </h2>
                           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                            Each device includes one free trial. Sign in or upgrade to a plan to
-                            keep watching live.
+                            Upgrade to a plan to keep watching live.
                           </p>
-                          <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+                          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
                             <Link
                               to="/price"
-                              className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
+                              className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                             >
                               Upgrade Now
                             </Link>
                             <Link
                               to={`/auth/login?next=${encodeURIComponent(`/match/${slug}`)}`}
-                              className="rounded-full border border-white/25 bg-white/10 hover:bg-white/15 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors"
+                              className="rounded-full border border-white/25 bg-white/10 hover:bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors"
                             >
                               Sign in
                             </Link>
@@ -487,7 +486,7 @@ const MatchPage = () => {
                           </p>
                           <Link
                             to="/price"
-                            className="mt-2 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-6 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
+                            className="mt-1.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                           >
                             Upgrade Now
                           </Link>

@@ -64,6 +64,7 @@ async function siteSettings(_req, res) {
     faviconUrl: settings?.faviconUrl || "",
     homeIcon: settings?.homeIcon || "🏠",
     homeImageUrl: settings?.homeImageUrl || "",
+    homeBannerUrl: settings?.homeBannerUrl || "",
     showBrandText: Boolean(settings?.showBrandText),
     defaultTheme: settings?.defaultTheme || "dark",
     pricingPlans,

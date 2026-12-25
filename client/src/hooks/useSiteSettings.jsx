@@ -47,6 +47,7 @@ export function useSiteSettings() {
   const faviconUrl = data?.faviconUrl?.trim() || "";
   const homeIcon = data?.homeIcon?.trim() || "🏠";
   const homeImageUrl = data?.homeImageUrl?.trim() || "";
+  const homeBannerUrl = data?.homeBannerUrl?.trim() || "";
   const showBrandText = Boolean(data?.showBrandText);
   const matchDurationHours = Number(data?.matchDurationHours) || 3;
   const brandInitial = brand.charAt(0).toUpperCase() || "V";
@@ -61,6 +62,7 @@ export function useSiteSettings() {
     faviconUrl,
     homeIcon,
     homeImageUrl,
+    homeBannerUrl,
     showBrandText,
     matchDurationHours,
     brandInitial,

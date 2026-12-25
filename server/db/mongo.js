@@ -94,6 +94,7 @@ async function seedInitialData(database) {
       faviconUrl: "",
       homeIcon: "🏠",
       homeImageUrl: "",
+      homeBannerUrl: "",
       showBrandText: false,
       defaultTheme: "dark",
       matchDurationHours: 3,
@@ -151,6 +152,9 @@ async function seedInitialData(database) {
     }
     if (existingSettings.homeImageUrl === undefined) {
       patch.homeImageUrl = "";
+    }
+    if (existingSettings.homeBannerUrl === undefined) {
+      patch.homeBannerUrl = "";
     }
     if (typeof existingSettings.matchDurationHours !== "number") {
       patch.matchDurationHours = 3;

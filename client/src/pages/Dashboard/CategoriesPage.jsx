@@ -10,12 +10,19 @@ const CategoriesPage = () => {
   const axiosSecure = useAxiosSecure();
   const queryClient = useQueryClient();
   const fileInputRef = useRef(null);
+  const bannerFileInputRef = useRef(null);
   const homeFileInputRef = useRef(null);
-  const { homeIcon: savedHomeIcon, homeImageUrl: savedHomeImageUrl } = useSiteSettings();
+  const homeBannerFileInputRef = useRef(null);
+  const {
+    homeIcon: savedHomeIcon,
+    homeImageUrl: savedHomeImageUrl,
+    homeBannerUrl: savedHomeBannerUrl,
+  } = useSiteSettings();
   const [homeDraft, setHomeDraft] = useState(null);
   const homeForm = homeDraft || {
     homeIcon: savedHomeIcon || "🏠",
     homeImageUrl: savedHomeImageUrl || "",
+    homeBannerUrl: savedHomeBannerUrl || "",
   };
 
   const [editingId, setEditingId] = useState(null);
@@ -24,6 +31,7 @@ const CategoriesPage = () => {
   const [catDbSport, setCatDbSport] = useState("");
   const [catIcon, setCatIcon] = useState("🏆");
   const [catImageUrl, setCatImageUrl] = useState("");
+  const [catBannerUrl, setCatBannerUrl] = useState("");
   const [catPrimary, setCatPrimary] = useState(true);
   const [catHidden, setCatHidden] = useState(false);
   const [catSearch, setCatSearch] = useState("");
@@ -43,6 +51,7 @@ const CategoriesPage = () => {
     setCatDbSport("");
     setCatIcon("🏆");
     setCatImageUrl("");
+    setCatBannerUrl("");
     setCatPrimary(true);
     setCatHidden(false);
   };
@@ -77,6 +86,26 @@ const CategoriesPage = () => {
     },
   });
 
+  const uploadHomeBannerMutation = useMutation({
+    mutationFn: (payload) => axiosSecure.post("/admin/upload-image", payload),
+    onSuccess: (res) => {
+      const url = res?.data?.url || "";
+      if (url) {
+        setHomeDraft((prev) => ({
+          ...(prev || homeForm),
+          homeBannerUrl: url,
+        }));
+        showNotice("success", "Home banner uploaded to CDN! Click Save Home Settings to publish.");
+      }
+    },
+    onError: (err) => {
+      showNotice("error", err?.response?.data?.error || "Failed to upload Home banner.");
+    },
+    onSettled: () => {
+      if (homeBannerFileInputRef.current) homeBannerFileInputRef.current.value = "";
+    },
+  });
+
   const saveHomeIconMutation = useMutation({
     mutationFn: (payload) => axiosSecure.put("/admin/site-settings", payload),
     onSuccess: (res) => {
@@ -88,6 +117,7 @@ const CategoriesPage = () => {
                 ...old,
                 homeIcon: updated.homeIcon || "🏠",
                 homeImageUrl: updated.homeImageUrl || "",
+                homeBannerUrl: updated.homeBannerUrl || "",
               }
             : old
         );
@@ -95,12 +125,30 @@ const CategoriesPage = () => {
       queryClient.invalidateQueries({ queryKey: ["site-settings"], refetchType: "all" });
       queryClient.invalidateQueries({ queryKey: ["admin-site-settings"], refetchType: "all" });
       setHomeDraft(null);
-      showNotice("success", "Home tab icon updated!");
+      showNotice("success", "Home tab settings updated!");
     },
     onError: (err) => {
-      showNotice("error", err?.response?.data?.error || "Failed to update Home tab icon.");
+      showNotice("error", err?.response?.data?.error || "Failed to update Home tab settings.");
     },
   });
+
+  const handleHomeBannerFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      showNotice("error", "Banner image must be 5 MB or smaller.");
+      if (homeBannerFileInputRef.current) homeBannerFileInputRef.current.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        uploadHomeBannerMutation.mutate({ dataUrl: reader.result, fileName: file.name });
+      }
+    };
+    reader.onerror = () => showNotice("error", "Failed to read the selected banner file.");
+    reader.readAsDataURL(file);
+  };
 
   const handleHomeFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -192,6 +240,41 @@ const CategoriesPage = () => {
     onError: (err) => showNotice("error", err?.response?.data?.error || "Failed to delete category."),
   });
 
+  const uploadBannerMutation = useMutation({
+    mutationFn: (payload) => axiosSecure.post("/admin/upload-image", payload),
+    onSuccess: (res) => {
+      const url = res?.data?.url || "";
+      if (url) {
+        setCatBannerUrl(url);
+        showNotice("success", "Category banner uploaded to CDN!");
+      }
+    },
+    onError: (err) => {
+      showNotice("error", err?.response?.data?.error || "Failed to upload banner to CDN.");
+    },
+    onSettled: () => {
+      if (bannerFileInputRef.current) bannerFileInputRef.current.value = "";
+    },
+  });
+
+  const handleBannerFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      showNotice("error", "Banner image must be 5 MB or smaller.");
+      if (bannerFileInputRef.current) bannerFileInputRef.current.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        uploadBannerMutation.mutate({ dataUrl: reader.result, fileName: file.name });
+      }
+    };
+    reader.onerror = () => showNotice("error", "Failed to read the selected banner file.");
+    reader.readAsDataURL(file);
+  };
+
   const handleEdit = (s) => {
     setEditingId(s._id);
     setCatName(s.name || "");
@@ -199,6 +282,7 @@ const CategoriesPage = () => {
     setCatDbSport(s.dbSport || "");
     setCatIcon(s.icon || "🏆");
     setCatImageUrl(s.imageUrl || "");
+    setCatBannerUrl(s.bannerUrl || "");
     setCatPrimary(s.primary !== false);
     setCatHidden(Boolean(s.isHidden));
   };
@@ -211,6 +295,7 @@ const CategoriesPage = () => {
       dbSport: catDbSport || catName,
       icon: catIcon,
       imageUrl: catImageUrl,
+      bannerUrl: catBannerUrl,
       primary: catPrimary,
       isHidden: catHidden,
     };
@@ -256,13 +341,14 @@ const CategoriesPage = () => {
         </div>
       )}
 
-      {/* Home Tab Icon */}
+      {/* Home Tab Icon & Banner */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           saveHomeIconMutation.mutate({
             homeIcon: String(homeForm.homeIcon || "").trim() || "🏠",
             homeImageUrl: String(homeForm.homeImageUrl || "").trim(),
+            homeBannerUrl: String(homeForm.homeBannerUrl || "").trim(),
           });
         }}
         className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3 text-xs"
@@ -286,19 +372,23 @@ const CategoriesPage = () => {
             </span>
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Home Tab Icon
+                Home Tab Icon &amp; Banner
               </h2>
               <p className="text-[11px] text-slate-400">
-                Customize the emoji or upload a CDN icon image for the Home tab in the category bar.
+                Customize the icon and hero banner image for the Home (All Sports) tab.
               </p>
             </div>
           </div>
           <button
             type="submit"
-            disabled={saveHomeIconMutation.isPending || uploadHomeImageMutation.isPending}
+            disabled={
+              saveHomeIconMutation.isPending ||
+              uploadHomeImageMutation.isPending ||
+              uploadHomeBannerMutation.isPending
+            }
             className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 px-4 py-2 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
           >
-            {saveHomeIconMutation.isPending ? "Saving..." : "Save Home Icon"}
+            {saveHomeIconMutation.isPending ? "Saving..." : "Save Home Settings"}
           </button>
         </div>
 
@@ -355,6 +445,64 @@ const CategoriesPage = () => {
                     setHomeDraft((prev) => ({
                       ...(prev || homeForm),
                       homeImageUrl: "",
+                    }))
+                  }
+                  className="rounded-xl border border-red-500/30 px-2.5 py-2 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer shrink-0"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="sm:col-span-3">
+            <label className="block text-slate-500 mb-1">Home Hero Banner URL (Optional CDN)</label>
+            <div className="flex items-center gap-2">
+              {homeForm.homeBannerUrl && (
+                <img
+                  key={homeForm.homeBannerUrl}
+                  src={homeForm.homeBannerUrl}
+                  alt="Home banner preview"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                  className="h-9 w-16 rounded-lg object-cover border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] shrink-0"
+                />
+              )}
+              <input
+                type="url"
+                value={homeForm.homeBannerUrl}
+                onChange={(e) =>
+                  setHomeDraft((prev) => ({
+                    ...(prev || homeForm),
+                    homeBannerUrl: e.target.value,
+                  }))
+                }
+                placeholder="https://cdn.../home-banner.jpg (uses default banner if empty)"
+                className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+              <input
+                ref={homeBannerFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleHomeBannerFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploadHomeBannerMutation.isPending}
+                onClick={() => homeBannerFileInputRef.current?.click()}
+                className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/5 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer shrink-0 disabled:opacity-50"
+              >
+                {uploadHomeBannerMutation.isPending ? "Uploading..." : "Upload"}
+              </button>
+              {homeForm.homeBannerUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setHomeDraft((prev) => ({
+                      ...(prev || homeForm),
+                      homeBannerUrl: "",
                     }))
                   }
                   className="rounded-xl border border-red-500/30 px-2.5 py-2 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer shrink-0"
@@ -450,6 +598,54 @@ const CategoriesPage = () => {
                   placeholder="https://... (overrides emoji)"
                   className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                 />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-slate-500">Category Banner URL (CDN)</label>
+                <input
+                  ref={bannerFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleBannerFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={uploadBannerMutation.isPending}
+                  onClick={() => bannerFileInputRef.current?.click()}
+                  className="rounded-full bg-[var(--accent)]/15 px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/25 disabled:opacity-60 cursor-pointer"
+                >
+                  {uploadBannerMutation.isPending ? "Uploading..." : "Upload to CDN"}
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                {catBannerUrl && (
+                  <img
+                    src={catBannerUrl}
+                    alt="Banner preview"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                    className="h-8 w-14 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] object-cover shrink-0"
+                  />
+                )}
+                <input
+                  value={catBannerUrl}
+                  onChange={(e) => setCatBannerUrl(e.target.value)}
+                  placeholder="https://... (optional; uses default banner if empty)"
+                  className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+                {catBannerUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setCatBannerUrl("")}
+                    className="rounded-xl border border-red-500/30 px-2 py-2 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer shrink-0"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
             </div>
 
@@ -569,6 +765,11 @@ const CategoriesPage = () => {
                       {s.isHidden && (
                         <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-400">
                           Hidden
+                        </span>
+                      )}
+                      {s.bannerUrl && (
+                        <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[10px] font-semibold text-blue-400">
+                          Banner
                         </span>
                       )}
                     </div>

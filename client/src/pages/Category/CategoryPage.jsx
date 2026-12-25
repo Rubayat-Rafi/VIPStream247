@@ -83,7 +83,7 @@ const CategoryPage = () => {
     ? String(rawLeagueSlug).split("&")[0] || null
     : leagueFromQuery || null;
   const axiosPublic = useAxiosPublic();
-  const { brand, matchDurationHours } = useSiteSettings();
+  const { brand, matchDurationHours, homeBannerUrl } = useSiteSettings();
   const [selectedDate, setSelectedDate] = useState("all");
   const [now, setNow] = useState(() => Date.now());
 
@@ -116,6 +116,9 @@ const CategoryPage = () => {
   const activeLeague = leagueSlug
     ? (leagueData.leagues || []).find((l) => l.slug === leagueSlug)
     : null;
+  const leagueSportObj = activeLeague?.sport
+    ? sports.find((s) => s.slug === activeLeague.sport)
+    : null;
   const heroTitle =
     activeLeague?.name ||
     activeSport?.name ||
@@ -125,7 +128,9 @@ const CategoryPage = () => {
     (sport !== "all" ? leagueData.topLeagues?.[0]?.badge || "" : "");
   const heroBanner =
     activeSport?.bannerUrl ||
+    leagueSportObj?.bannerUrl ||
     (activeLeague?.sport ? SPORT_BANNERS[activeLeague.sport] : null) ||
+    (sport === "all" && homeBannerUrl ? homeBannerUrl : null) ||
     SPORT_BANNERS[sport] ||
     SPORT_BANNERS.soccer;
 
@@ -182,31 +187,44 @@ const CategoryPage = () => {
 
           <div className="flex-1 min-w-0 space-y-3 sm:space-y-4">
             {/* Category Hero Banner */}
-            <div className="relative h-24 sm:h-32 overflow-hidden rounded-lg sm:rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-[#11151e]">
+            <div className="relative h-20 sm:h-24 overflow-hidden rounded-lg sm:rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-[#11151e]">
               <img
                 key={heroBanner}
                 src={heroBanner}
                 alt={heroTitle}
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
                 className="absolute inset-0 h-full w-full object-cover opacity-55"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-[#0b0e14]/95 via-[#0b0e14]/70 to-transparent" />
-              <div className="relative z-10 flex h-full items-center gap-3 sm:gap-4 px-4 sm:px-6">
+              <div className="relative z-10 flex h-full items-center gap-2.5 sm:gap-3 px-4 sm:px-5">
                 {heroBadge ? (
                   <img
+                    key={heroBadge}
                     src={heroBadge}
                     alt=""
-                    className="h-11 w-11 sm:h-12 sm:w-12 object-contain drop-shadow"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                    className="h-7 w-7 sm:h-8 sm:w-8 object-contain drop-shadow shrink-0"
                   />
                 ) : activeSport?.imageUrl ? (
                   <img
+                    key={activeSport.imageUrl}
                     src={activeSport.imageUrl}
                     alt={activeSport.name}
-                    className="h-11 w-11 sm:h-12 sm:w-12 object-contain drop-shadow"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                    className="h-7 w-7 sm:h-8 sm:w-8 object-contain drop-shadow shrink-0"
                   />
                 ) : (
-                  <span className="text-3xl sm:text-4xl">{activeSport?.icon || "🏆"}</span>
+                  <span className="text-xl sm:text-2xl leading-none shrink-0">
+                    {activeSport?.icon || "🏆"}
+                  </span>
                 )}
-                <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white">
+                <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
                   {heroTitle}
                 </h1>
               </div>

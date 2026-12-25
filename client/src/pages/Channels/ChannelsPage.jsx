@@ -17,7 +17,7 @@ function ChannelLogo({ logoUrl, name, sizeClass = "h-7 w-7", textClass = "text-[
         alt={name}
         loading="lazy"
         onError={() => setFailed(true)}
-        className={`${sizeClass} rounded-lg object-contain bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 p-0.5 shrink-0`}
+        className={`${sizeClass} object-contain p-0.5 shrink-0`}
       />
     );
   }
