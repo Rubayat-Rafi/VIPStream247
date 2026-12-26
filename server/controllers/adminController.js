@@ -1161,31 +1161,61 @@ async function updateUserAccess(req, res) {
   const matchedUpdatePlan = isNewOrPlanChange
     ? await findPricingPlanByName(db, targetPlanForRev)
     : null;
-  const parsedUpdateAmount = Number(amount);
-  const resolvedUpdateAmount =
-    amount !== undefined && amount !== "" && Number.isFinite(parsedUpdateAmount)
-      ? Math.max(0, parsedUpdateAmount)
-      : Number(matchedUpdatePlan?.price ?? matchedUpdatePlan?.offerPrice ?? 0) || 0;
-  const shouldPushRevenue = isNewOrPlanChange && resolvedUpdateAmount > 0;
-  const updateOps = { $set: updates };
-  if (shouldPushRevenue) {
+  const hasExplicitAmount =
+    amount !== undefined && amount !== "" && Number.isFinite(Number(amount));
+  const parsedUpdateAmount = hasExplicitAmount ? Math.max(0, Number(amount)) : 0;
+  const resolvedUpdateAmount = hasExplicitAmount
+    ? parsedUpdateAmount
+    : Number(matchedUpdatePlan?.price ?? matchedUpdatePlan?.offerPrice ?? 0) || 0;
+
+  const existingRevs = Array.isArray(existing.revenues) ? [...existing.revenues] : [];
+  if (isNewOrPlanChange && resolvedUpdateAmount > 0) {
     const nowRev = new Date();
-    updateOps.$push = {
-      revenues: {
-        amount: resolvedUpdateAmount,
+    existingRevs.push({
+      amount: resolvedUpdateAmount,
+      currency: "USD",
+      date: nowRev,
+      plan: targetPlanForRev,
+      planId: matchedUpdatePlan?.id || "",
+      transactionId: `ADMIN-${nowRev.getTime()}`,
+      grantedBy: "admin",
+    });
+    updates.revenues = existingRevs;
+  } else if (
+    hasExplicitAmount &&
+    hasPass !== false &&
+    existingRevs.length > 0
+  ) {
+    const lastIdx = existingRevs.length - 1;
+    existingRevs[lastIdx] = {
+      ...existingRevs[lastIdx],
+      amount: parsedUpdateAmount,
+      ...(updates.plan ? { plan: updates.plan } : {}),
+    };
+    updates.revenues = existingRevs;
+  } else if (
+    hasExplicitAmount &&
+    parsedUpdateAmount > 0 &&
+    existingRevs.length === 0 &&
+    (hasPass === true || (hasPass === undefined && existing.hasPass))
+  ) {
+    const nowRev = new Date();
+    updates.revenues = [
+      {
+        amount: parsedUpdateAmount,
         currency: "USD",
         date: nowRev,
         plan: targetPlanForRev,
-        planId: matchedUpdatePlan?.id || "",
+        planId: "",
         transactionId: `ADMIN-${nowRev.getTime()}`,
         grantedBy: "admin",
       },
-    };
+    ];
   }
 
   const result = await usersCol.findOneAndUpdate(
     { _id: objId },
-    updateOps,
+    { $set: updates },
     { returnDocument: "after", projection: { passwordHash: 0 } }
   );
 

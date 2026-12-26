@@ -414,6 +414,8 @@ const UsersPage = () => {
 
   const openEditModal = (u) => {
     const matchedPlan = plans.find((p) => p.name === u.plan);
+    const revs = Array.isArray(u.revenues) ? u.revenues : [];
+    const latestRev = revs.length > 0 ? revs[revs.length - 1] : null;
     setEditingUser(u);
     setEditForm({
       name: u.name || "",
@@ -425,7 +427,12 @@ const UsersPage = () => {
       planId: matchedPlan ? String(matchedPlan.id) : "free",
       hasPass: Boolean(u.hasPass),
       plan: u.plan || "Free",
-      price: matchedPlan?.price !== undefined ? String(matchedPlan.price) : "",
+      price:
+        latestRev && latestRev.amount !== undefined
+          ? String(latestRev.amount)
+          : matchedPlan?.price !== undefined
+            ? String(matchedPlan.price)
+            : "",
       deviceLimit: String(u.deviceLimit ?? (matchedPlan?.deviceLimit || (u.hasPass ? 1 : 0))),
       durationDays: matchedPlan ? String(matchedPlan.durationDays || 30) : "",
       planExpiresAt: toLocalDateTimeInput(u.planExpiresAt),
@@ -1059,9 +1066,7 @@ const UsersPage = () => {
                 ["Admin Notes", viewingUser.notes || "—"],
                 [
                   "Last Clicked Plan",
-                  viewingUser.lastSelectedPlan?.planName
-                    ? `${viewingUser.lastSelectedPlan.planName} (a=${viewingUser.lastSelectedPlan.a || "-"}, sub3=${viewingUser.lastSelectedPlan.aff_sub3 || "-"})`
-                    : "—",
+                  viewingUser.lastSelectedPlan?.planName || "—",
                 ],
               ].map(([label, val]) => (
                 <div key={label} className="flex items-start justify-between gap-4 py-2.5">

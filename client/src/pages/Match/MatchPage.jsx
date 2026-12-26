@@ -338,7 +338,7 @@ const MatchPage = () => {
                             to="/price"
                             className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-3 py-1 text-[11px] font-bold text-slate-950"
                           >
-                            Upgrade Now
+                            Subscribe Now
                           </Link>
                         </div>
                       )}
@@ -351,7 +351,7 @@ const MatchPage = () => {
                         event={event}
                         hasAwayTeam={hasAwayTeam}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/45 to-black/80 pointer-events-none" />
+                      <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/75 to-black/85 pointer-events-none" />
 
                       {/* State 0: Game Over */}
                       {isGameOver ? (
@@ -400,7 +400,7 @@ const MatchPage = () => {
                               to="/price"
                               className="absolute right-4 top-4 z-20 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                             >
-                              Upgrade Now
+                              Subscribe Now
                             </Link>
                           )}
                           <div className="relative z-10 flex flex-col items-center gap-6 max-w-lg">
@@ -482,7 +482,7 @@ const MatchPage = () => {
                               to="/price"
                               className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                             >
-                              Upgrade Now
+                              Subscribe Now
                             </Link>
                             <Link
                               to={`/auth/login?next=${encodeURIComponent(`/match/${slug}`)}`}
@@ -506,7 +506,7 @@ const MatchPage = () => {
                             to="/price"
                             className="mt-1.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                           >
-                            Upgrade Now
+                            Subscribe Now
                           </Link>
                           {!user && (
                             <Link
