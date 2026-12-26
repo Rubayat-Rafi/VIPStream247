@@ -6,6 +6,7 @@ import { useApp } from "../../context/AppContext";
 import { useAxiosPublic } from "../../hooks/useAxiosPublic";
 import { useSiteSettings } from "../../hooks/useSiteSettings";
 
+
 const AuthPage = ({ mode = "login" }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -78,25 +79,49 @@ const AuthPage = ({ mode = "login" }) => {
   };
 
   return (
-    <Container>
-      <div className="mx-auto flex min-h-[calc(100vh-12rem)] max-w-md items-center justify-center py-12">
-        <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-6 sm:p-8 shadow-xl space-y-6">
+    <div className="relative -mb-16 min-h-[calc(100vh-6rem)] w-full overflow-hidden">
+
+        <img
+          src={"https://cdn.postandhost.site/uploads/292713605edae61798d0.jpg"}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        />
+ <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-black/60 backdrop-blur-[2px]"
+      />
+      <Container className="relative z-10">
+        <div className="relative mx-auto flex min-h-[calc(100vh-6rem)] max-w-sm items-center justify-center py-12">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute h-64 w-64 rounded-full bg-[var(--accent)]/15 blur-3xl"
+          />
+          <div className="relative overflow-hidden w-full rounded-2xl border border-white/60 dark:border-white/15 bg-gradient-to-br from-white/95 via-white/85 to-slate-100/90 dark:from-white/[0.09] dark:via-[var(--bg-surface)]/70 dark:to-[#0b0f17]/60 backdrop-blur-xl p-5 sm:p-6 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.55),inset_0_1px_0_0_rgba(255,255,255,0.22)] space-y-4">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-20 -right-20 h-44 w-44 rounded-full bg-white/10 dark:bg-white/[0.06] blur-2xl"
+          />
           <div className="text-center space-y-1.5">
             <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
               {mode === "register"
-                ? "Create your account"
+                ? "Create an Account"
                 : mode === "forgot"
                 ? "Reset your password"
                 : mode === "reset"
                 ? "Set a new password"
                 : `Sign in to ${brand}`}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-700 dark:text-slate-400">
               {mode === "forgot"
                 ? "Enter your email and we will send recovery instructions."
                 : mode === "reset"
                 ? "Enter your new password below."
-                : "Access live sports streams, schedules, and your pass."}
+                : "Access live sports streams, schedules, and More."}
             </p>
           </div>
 
@@ -150,7 +175,10 @@ const AuthPage = ({ mode = "login" }) => {
                     {mode === "reset" ? "New Password" : "Password"}
                   </label>
                   {mode === "login" && (
-                    <Link to="/auth/forgot" className="text-[11px] text-[var(--accent)] hover:underline">
+                    <Link
+                      to="/auth/forgot"
+                      className="text-[11px] font-semibold text-[color-mix(in_srgb,var(--accent)_70%,#000)] dark:text-[var(--accent)] hover:underline"
+                    >
                       Forgot your password?
                     </Link>
                   )}
@@ -199,7 +227,7 @@ const AuthPage = ({ mode = "login" }) => {
             </button>
           </form>
 
-          <div className="text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
+          <div className="text-center text-xs text-slate-700 dark:text-slate-400 space-y-2">
             {mode === "login" ? (
               <p>
                 New to {brand}?{" "}
@@ -209,7 +237,7 @@ const AuthPage = ({ mode = "login" }) => {
                       ? `/auth/register?next=${encodeURIComponent(searchParams.get("next"))}`
                       : "/auth/register"
                   }
-                  className="text-[var(--accent)] font-semibold hover:underline"
+                  className="text-[color-mix(in_srgb,var(--accent)_70%,#000)] dark:text-[var(--accent)] font-semibold hover:underline"
                 >
                   Create an account
                 </Link>
@@ -223,21 +251,22 @@ const AuthPage = ({ mode = "login" }) => {
                       ? `/auth/login?next=${encodeURIComponent(searchParams.get("next"))}`
                       : "/auth/login"
                   }
-                  className="text-[var(--accent)] font-semibold hover:underline"
+                  className="text-[color-mix(in_srgb,var(--accent)_70%,#000)] dark:text-[var(--accent)] font-semibold hover:underline"
                 >
                   Sign in
                 </Link>
               </p>
             )}
-            <p>
+            {/* <p>
               <Link to="/cate/soccer" className="text-slate-400 hover:text-[var(--accent)] underline">
                 Browse Football Schedule without signing in
               </Link>
-            </p>
+            </p> */}
           </div>
         </div>
       </div>
     </Container>
+    </div>
   );
 };
 

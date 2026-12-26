@@ -59,7 +59,7 @@ function buildAutoplayUrl(rawUrl) {
 
 function PlanPerks() {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] sm:text-xs text-slate-200">
+    <div className="flex flex-col flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] sm:text-xs text-slate-200">
       <span className="inline-flex items-center gap-1.5">
         <span className="text-[var(--accent)] font-bold">✓</span>
         One-time payment
@@ -67,6 +67,10 @@ function PlanPerks() {
       <span className="inline-flex items-center gap-1.5">
         <span className="text-[var(--accent)] font-bold">✓</span>
         Instant access
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="text-[var(--accent)] font-bold">✓</span>
+        24/7 Support
       </span>
     </div>
   );
@@ -485,13 +489,13 @@ const MatchPage = () => {
                         </div>
                       ) : !hasActivePass ? (
                         /* State 2c: Live Now, User has NO active subscription */
-                        <div className="relative z-10 flex flex-col items-center gap-3 max-w-sm">
-                          <h2 className="text-xl sm:text-2xl font-extrabold text-white">
-                            This stream needs a plan
+                        <div className="relative z-10 flex flex-col items-center gap-3 max-w-md">
+                          <h2 className="text-xl sm:text-2xl font-medium text-white">
+                           Get Instant Access to This Match!
                           </h2>
-                          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                            Premium streams play for subscribers with an active plan.
-                          </p>
+                          {/* <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                            Create an account to access to premium live sports
+                          </p> */}
                           <PlanPerks />
                           <Link
                             to={
@@ -508,7 +512,7 @@ const MatchPage = () => {
                               to={`/auth/login?next=${encodeURIComponent(`/match/${slug}`)}`}
                               className="text-xs text-slate-300 hover:text-[var(--accent)] underline-offset-2 hover:underline"
                             >
-                              Already have a plan? Sign in
+                              Already have an Account? Sign in
                             </Link>
                           )}
                         </div>
