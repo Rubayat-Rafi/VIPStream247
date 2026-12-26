@@ -48,6 +48,17 @@ function setCached(key, value, ttlMs = CACHE_TTL_MS) {
   return value;
 }
 
+function getUpcomingDateStrings(daysCount = 2) {
+  const dates = [];
+  const base = new Date();
+  for (let i = 0; i < daysCount; i++) {
+    const d = new Date(base);
+    d.setUTCDate(d.getUTCDate() + i);
+    dates.push(d.toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
 function slugify(str) {
   return String(str || "")
     .toLowerCase()
@@ -184,7 +195,7 @@ function normalizeEvent(raw, sportSlug, leagueMeta) {
     strHomeTeamBadge: raw.strHomeTeamBadge || "",
     strAwayTeamBadge: raw.strAwayTeamBadge || "",
     backgroundUrl:
-      raw.strBanner || raw.strFanart || raw.strThumb || raw.strPoster || "",
+      raw.strThumb || raw.strFanart || raw.strBanner || raw.strPoster || "",
     dateEvent,
     strTime,
     strTimestamp,
@@ -246,9 +257,10 @@ async function fetchApiMatches({
       const targetLeagueMeta = leagueById.get(cleanLeagueId) || null;
       const requests = [fetchJson(`eventsnextleague.php?id=${encodeURIComponent(cleanLeagueId)}`)];
       if (cleanDate) {
+        const leagueParam = targetLeagueMeta?.name || cleanLeagueId;
         requests.push(
           fetchJson(
-            `eventsday.php?d=${encodeURIComponent(cleanDate)}&l=${encodeURIComponent(cleanLeagueId)}`
+            `eventsday.php?d=${encodeURIComponent(cleanDate)}&l=${encodeURIComponent(leagueParam)}`
           )
         );
       }
@@ -259,20 +271,13 @@ async function fetchApiMatches({
         }
       }
     } else if (isAllSports) {
-      const topLeagues = pickBalancedLeagues(availableLeagues, 1, 8);
+      const isPaid = runtimeSportsApiConfig.tier === "paid";
+      const topLeagues = pickBalancedLeagues(availableLeagues, 1, isPaid ? 12 : 8);
       const leagueRequests = topLeagues.map((l) =>
         fetchJson(`eventsnextleague.php?id=${encodeURIComponent(l.id)}`)
       );
 
-      let dates;
-      if (cleanDate) {
-        dates = [cleanDate];
-      } else {
-        const today = new Date();
-        const tomorrow = new Date(today);
-        tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-        dates = [today.toISOString().slice(0, 10), tomorrow.toISOString().slice(0, 10)];
-      }
+      const dates = cleanDate ? [cleanDate] : getUpcomingDateStrings(isPaid ? 7 : 2);
 
       const dayRequests = dates.map((d) =>
         fetchJson(`eventsday.php?d=${encodeURIComponent(d)}`)
@@ -300,7 +305,8 @@ async function fetchApiMatches({
       );
       pushEvents(data?.events);
     } else {
-      const topLeagues = availableLeagues.slice(0, 6);
+      const isPaid = runtimeSportsApiConfig.tier === "paid";
+      const topLeagues = availableLeagues.slice(0, isPaid ? 10 : 6);
       const leagueResults = await Promise.allSettled(
         topLeagues.map((l) => fetchJson(`eventsnextleague.php?id=${encodeURIComponent(l.id)}`))
       );
@@ -311,10 +317,7 @@ async function fetchApiMatches({
         }
       }
 
-      const today = new Date();
-      const tomorrow = new Date(today);
-      tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-      const dates = [today.toISOString().slice(0, 10), tomorrow.toISOString().slice(0, 10)];
+      const dates = getUpcomingDateStrings(isPaid ? 7 : 2);
 
       const dayResults = await Promise.allSettled(
         dates.map((d) =>
@@ -401,12 +404,9 @@ async function getEventsForSport(sportSlug = "soccer") {
       }
     }
 
-    // 2. Also fetch today's & tomorrow's events by sport from eventsday.php
+    // 2. Also fetch upcoming events by sport from eventsday.php (7 days in paid mode, 2 in free)
     if (sportMeta) {
-      const today = new Date();
-      const tomorrow = new Date(today);
-      tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-      const dates = [today.toISOString().slice(0, 10), tomorrow.toISOString().slice(0, 10)];
+      const dates = getUpcomingDateStrings(runtimeSportsApiConfig.tier === "paid" ? 7 : 2);
 
       const dayResults = await Promise.allSettled(
         dates.map((d) =>
