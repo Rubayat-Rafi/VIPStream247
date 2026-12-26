@@ -1,5 +1,6 @@
 const STATIC_ORIGINS = [
   // "http://localhost:5173",
+  // "http://localhost:5174",
   "https://v2.streamhub247.com",
   "http://viaplaycast.com",
   "https://viaplaycast.com",

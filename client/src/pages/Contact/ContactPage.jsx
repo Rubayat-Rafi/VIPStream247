@@ -24,9 +24,9 @@ const ContactPage = () => {
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
-    if (user?.name && !name) setName(user.name);
-    if (user?.email && !email) setEmail(user.email);
-  }, [user, name, email]);
+    if (user?.name) setName((prev) => prev || user.name);
+    if (user?.email) setEmail((prev) => prev || user.email);
+  }, [user]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

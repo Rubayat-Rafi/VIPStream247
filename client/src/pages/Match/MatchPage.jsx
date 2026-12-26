@@ -314,10 +314,14 @@ const MatchPage = () => {
                             left
                           </span>
                           <Link
-                            to="/price"
+                            to={
+                              user
+                                ? "/price"
+                                : `/auth/register?next=${encodeURIComponent(`/match/${slug}`)}`
+                            }
                             className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-3 py-1 text-[11px] font-bold text-slate-950"
                           >
-                            Subscribe Now
+                            {user ? "Subscribe Now" : "Create Free Account"}
                           </Link>
                         </div>
                       )}
@@ -372,62 +376,65 @@ const MatchPage = () => {
                           </Link>
                         </div>
                       ) : countdown ? (
-                        <>
+                        <div className="relative z-10 flex flex-col items-center gap-6 max-w-lg">
+                          {hasAwayTeam ? (
+                            <div className="flex items-center gap-8 sm:gap-14">
+                              <div className="flex flex-col items-center gap-2.5">
+                                <TeamLogo
+                                  key={event.strHomeTeamBadge || "stage-home"}
+                                  src={event.strHomeTeamBadge}
+                                  name={event.strHomeTeam}
+                                />
+                                <span className="text-xs sm:text-sm font-semibold text-white/95">
+                                  {event.strHomeTeam}
+                                </span>
+                              </div>
+
+                              <span className="text-sm sm:text-base font-bold text-slate-300 lowercase">
+                                vs
+                              </span>
+
+                              <div className="flex flex-col items-center gap-2.5">
+                                <TeamLogo
+                                  key={event.strAwayTeamBadge || "stage-away"}
+                                  src={event.strAwayTeamBadge}
+                                  name={event.strAwayTeam}
+                                />
+                                <span className="text-xs sm:text-sm font-semibold text-white/95">
+                                  {event.strAwayTeam}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center gap-3">
+                              <TeamLogo
+                                key={event.strHomeTeamBadge || event.strLeagueBadge || "stage-solo"}
+                                src={event.strHomeTeamBadge || event.strLeagueBadge}
+                                name={displayTitle}
+                              />
+                              <span className="text-base sm:text-lg font-bold text-white/95">
+                                {displayTitle}
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="text-lg sm:text-2xl font-bold tracking-tight text-white drop-shadow">
+                            Streaming opens in {countdown}
+                          </div>
+
                           {!hasActivePass && (
                             <Link
-                              to="/price"
-                              className="absolute right-4 top-4 z-20 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
+                              to={
+                                user
+                                  ? "/price"
+                                  : `/auth/register?next=${encodeURIComponent(`/match/${slug}`)}`
+                              }
+                              className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                             >
-                              Subscribe Now
+                              {user ? "Subscribe Now" : "Create Free Account"}
                             </Link>
                           )}
-                          <div className="relative z-10 flex flex-col items-center gap-6 max-w-lg">
-                            {hasAwayTeam ? (
-                              <div className="flex items-center gap-8 sm:gap-14">
-                                <div className="flex flex-col items-center gap-2.5">
-                                  <TeamLogo
-                                    key={event.strHomeTeamBadge || "stage-home"}
-                                    src={event.strHomeTeamBadge}
-                                    name={event.strHomeTeam}
-                                  />
-                                  <span className="text-xs sm:text-sm font-semibold text-white/95">
-                                    {event.strHomeTeam}
-                                  </span>
-                                </div>
-
-                                <span className="text-sm sm:text-base font-bold text-slate-300 lowercase">
-                                  vs
-                                </span>
-
-                                <div className="flex flex-col items-center gap-2.5">
-                                  <TeamLogo
-                                    key={event.strAwayTeamBadge || "stage-away"}
-                                    src={event.strAwayTeamBadge}
-                                    name={event.strAwayTeam}
-                                  />
-                                  <span className="text-xs sm:text-sm font-semibold text-white/95">
-                                    {event.strAwayTeam}
-                                  </span>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="flex flex-col items-center gap-3">
-                                <TeamLogo
-                                  key={event.strHomeTeamBadge || event.strLeagueBadge || "stage-solo"}
-                                  src={event.strHomeTeamBadge || event.strLeagueBadge}
-                                  name={displayTitle}
-                                />
-                                <span className="text-base sm:text-lg font-bold text-white/95">
-                                  {displayTitle}
-                                </span>
-                              </div>
-                            )}
-
-                            <div className="text-lg sm:text-2xl font-bold tracking-tight text-white drop-shadow">
-                              Streaming opens in {countdown}
-                            </div>
-                          </div>
-                        </>
+                        </div>
                       ) : isExpiredSub ? (
                         /* State 2a: Live Now, Logged-in Subscription Expired */
                         <div className="relative z-10 flex flex-col items-center gap-3 max-w-sm">
@@ -457,17 +464,23 @@ const MatchPage = () => {
                           <PlanPerks />
                           <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
                             <Link
-                              to="/price"
+                              to={
+                                user
+                                  ? "/price"
+                                  : `/auth/register?next=${encodeURIComponent(`/match/${slug}`)}`
+                              }
                               className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                             >
-                              Subscribe Now
+                              {user ? "Subscribe Now" : "Create Free Account"}
                             </Link>
-                            <Link
-                              to={`/auth/login?next=${encodeURIComponent(`/match/${slug}`)}`}
-                              className="rounded-full border border-white/25 bg-white/10 hover:bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors"
-                            >
-                              Sign in
-                            </Link>
+                            {!user && (
+                              <Link
+                                to={`/auth/login?next=${encodeURIComponent(`/match/${slug}`)}`}
+                                className="rounded-full border border-white/25 bg-white/10 hover:bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors"
+                              >
+                                Sign in
+                              </Link>
+                            )}
                           </div>
                         </div>
                       ) : !hasActivePass ? (
@@ -481,10 +494,14 @@ const MatchPage = () => {
                           </p>
                           <PlanPerks />
                           <Link
-                            to="/price"
+                            to={
+                              user
+                                ? "/price"
+                                : `/auth/register?next=${encodeURIComponent(`/match/${slug}`)}`
+                            }
                             className="mt-1.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 py-1.5 text-xs font-bold text-slate-950 shadow-lg shadow-[var(--accent)]/25 transition-colors"
                           >
-                            Subscribe Now
+                            {user ? "Subscribe Now" : "Create Free Account"}
                           </Link>
                           {!user && (
                             <Link

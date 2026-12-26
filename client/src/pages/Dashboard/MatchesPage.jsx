@@ -184,10 +184,18 @@ const MatchesPage = () => {
   }, [fetchedState]);
 
   // Platform Matches tab state
+  const STORED_PAGE_SIZE = 20;
   const [dbSport, setDbSport] = useState("all");
   const [dbStatus, setDbStatus] = useState("all");
   const [dbQuery, setDbQuery] = useState("");
+  const [dbPage, setDbPage] = useState(1);
   const [editingMatch, setEditingMatch] = useState(null);
+  const [activeChannelRowIdx, setActiveChannelRowIdx] = useState(null);
+  const [activeChannelField, setActiveChannelField] = useState("label");
+
+  useEffect(() => {
+    setDbPage(1);
+  }, [dbSport, dbStatus, dbQuery]);
   const [editingDetails, setEditingDetails] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [importingSlugs, setImportingSlugs] = useState([]);
@@ -272,6 +280,12 @@ const MatchesPage = () => {
     queryFn: async () => (await axiosSecure.get("/admin/matches")).data,
   });
 
+  const { data: channelsData = { channels: [] } } = useQuery({
+    queryKey: ["admin-channels"],
+    queryFn: async () => (await axiosSecure.get("/admin/channels")).data,
+    enabled: Boolean(editingMatch),
+  });
+
   const { data: dbMatchesData = { count: 0, matches: [] }, isLoading: isLoadingDb } = useQuery({
     queryKey: ["admin-matches", dbSport, dbStatus, dbQuery],
     queryFn: async () => {
@@ -281,6 +295,7 @@ const MatchesPage = () => {
       if (dbQuery.trim()) params.set("q", dbQuery.trim());
       return (await axiosSecure.get(`/admin/matches?${params.toString()}`)).data;
     },
+    placeholderData: (prev) => prev,
   });
 
   const invalidateMatchQueries = () => {
@@ -425,14 +440,36 @@ const MatchesPage = () => {
   const selectableEvents = visibleFetchedEvents.filter((e) => !e.inDb);
   const platformMatches = useMemo(() => {
     const raw = dbMatchesData.matches || [];
-    if (dbStatus === "ended") {
-      return raw.filter((m) => isMatchFinished(m, now, globalDurationHours));
-    }
-    if (dbStatus === "active") {
-      return raw.filter((m) => !isMatchFinished(m, now, globalDurationHours));
-    }
-    return raw;
-  }, [dbMatchesData.matches, dbStatus, now, globalDurationHours]);
+    const byStatus =
+      dbStatus === "ended"
+        ? raw.filter((m) => isMatchFinished(m, now, globalDurationHours))
+        : dbStatus === "active"
+        ? raw.filter((m) => !isMatchFinished(m, now, globalDurationHours))
+        : raw;
+
+    const q = dbQuery.trim().toLowerCase();
+    if (!q) return byStatus;
+    return byStatus.filter((m) =>
+      [
+        m.strEvent,
+        m.strHomeTeam,
+        m.strAwayTeam,
+        m.strLeague,
+        m.sport,
+        m.slug,
+        m.dateEvent,
+      ]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(q))
+    );
+  }, [dbMatchesData.matches, dbStatus, dbQuery, now, globalDurationHours]);
+
+  const totalDbPages = Math.max(1, Math.ceil(platformMatches.length / STORED_PAGE_SIZE));
+  const safeDbPage = Math.min(dbPage, totalDbPages);
+  const paginatedPlatformMatches = useMemo(() => {
+    const start = (safeDbPage - 1) * STORED_PAGE_SIZE;
+    return platformMatches.slice(start, start + STORED_PAGE_SIZE);
+  }, [platformMatches, safeDbPage]);
 
   const handleTriggerFetch = (e, force = false) => {
     e?.preventDefault();
@@ -464,6 +501,7 @@ const MatchesPage = () => {
 
   const openServersModal = (match) => {
     setEditingMatch(match);
+    setActiveChannelRowIdx(null);
     const existing = Array.isArray(match.sources) && match.sources.length > 0
       ? match.sources
       : [{ label: "Server 1", url: "" }];
@@ -475,6 +513,14 @@ const MatchesPage = () => {
     e.preventDefault();
     if (!editingMatch) return;
     const valid = modalSources.filter((s) => s.url.trim());
+    const invalidUrl = valid.find((s) => !/^https?:\/\/\S+/i.test(s.url.trim()));
+    if (invalidUrl) {
+      showToast(
+        "error",
+        `Invalid server URL "${invalidUrl.url}". Select a channel from the list or enter a valid http(s):// URL.`
+      );
+      return;
+    }
     updateMatchMutation.mutate({
       id: editingMatch._id,
       updates: {
@@ -928,8 +974,30 @@ const MatchesPage = () => {
           </div>
 
           <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] overflow-hidden">
-            <div className="border-b border-slate-200 dark:border-white/10 px-5 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
-              Stored Matches ({platformMatches.length})
+            <div className="border-b border-slate-200 dark:border-white/10 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                Stored Matches ({platformMatches.length})
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="relative flex-1 sm:w-64">
+                  <input
+                    value={dbQuery}
+                    onChange={(e) => setDbQuery(e.target.value)}
+                    placeholder="Search stored matches..."
+                    className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-1.5 pr-7 text-xs text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  {dbQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setDbQuery("")}
+                      aria-label="Clear match search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
 
             {isLoadingDb ? (
@@ -947,7 +1015,7 @@ const MatchesPage = () => {
               </div>
             ) : (
               <div className="divide-y divide-slate-200 dark:divide-white/[0.06]">
-                {platformMatches.map((m) => {
+                {paginatedPlatformMatches.map((m) => {
                   const serverCount = Array.isArray(m.sources) ? m.sources.length : 0;
                   const onCdn =
                     isMirroredCdn(m.strHomeTeamBadge) ||
@@ -1058,6 +1126,37 @@ const MatchesPage = () => {
                     </div>
                   );
                 })}
+              </div>
+            )}
+
+            {platformMatches.length > STORED_PAGE_SIZE && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-white/10 px-5 py-3 text-xs text-slate-500 dark:text-slate-400">
+                <span>
+                  Showing {(safeDbPage - 1) * STORED_PAGE_SIZE + 1}–
+                  {Math.min(safeDbPage * STORED_PAGE_SIZE, platformMatches.length)} of{" "}
+                  {platformMatches.length} matches
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={safeDbPage <= 1}
+                    onClick={() => setDbPage((p) => Math.max(1, p - 1))}
+                    className="rounded-xl border border-slate-200 dark:border-white/10 px-3 py-1.5 font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Previous
+                  </button>
+                  <span className="px-1 font-semibold text-slate-700 dark:text-slate-200">
+                    Page {safeDbPage} of {totalDbPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safeDbPage >= totalDbPages}
+                    onClick={() => setDbPage((p) => Math.min(totalDbPages, p + 1))}
+                    className="rounded-xl border border-slate-200 dark:border-white/10 px-3 py-1.5 font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Next
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -1342,48 +1441,161 @@ const MatchesPage = () => {
               </p>
             </div>
 
-            <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
-              {modalSources.map((src, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] p-2.5 space-y-2"
-                >
-                  <div className="flex items-center gap-2">
+            <div className="max-h-80 overflow-y-auto space-y-2.5 pr-1">
+              {modalSources.map((src, idx) => {
+                const rawLabel = String(src.label || "").trim();
+                const rawUrl = String(src.url || "").trim();
+                const isDefaultServerLabel = /^server\s*\d*$/i.test(rawLabel);
+                const urlQuery = /^https?:\/\//i.test(rawUrl) ? "" : rawUrl;
+                const q = (
+                  activeChannelField === "url"
+                    ? urlQuery
+                    : isDefaultServerLabel
+                    ? ""
+                    : rawLabel
+                ).toLowerCase();
+                const allCh = channelsData.channels || [];
+                const matchedChannels = q
+                  ? allCh.filter((ch) =>
+                      `${ch.name || ""} ${ch.category || ""}`.toLowerCase().includes(q)
+                    )
+                  : allCh;
+
+                const showChannelPicker =
+                  activeChannelRowIdx === idx &&
+                  allCh.length > 0 &&
+                  !(activeChannelField === "url" && /^https?:\/\//i.test(rawUrl));
+
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0b0f17] p-2.5 space-y-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={src.label}
+                        onFocus={() => {
+                          setActiveChannelRowIdx(idx);
+                          setActiveChannelField("label");
+                        }}
+                        onBlur={() =>
+                          setTimeout(() => {
+                            setActiveChannelRowIdx((cur) => (cur === idx ? null : cur));
+                          }, 180)
+                        }
+                        onChange={(e) => {
+                          setActiveChannelRowIdx(idx);
+                          setActiveChannelField("label");
+                          setModalSources((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, label: e.target.value } : item
+                            )
+                          );
+                        }}
+                        placeholder={`Server ${idx + 1} (or search channel)`}
+                        className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => setModalSources((prev) => prev.filter((_, i) => i !== idx))}
+                        className="rounded-lg px-2 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+
                     <input
-                      value={src.label}
-                      onChange={(e) =>
+                      type="text"
+                      value={src.url}
+                      onFocus={() => {
+                        setActiveChannelRowIdx(idx);
+                        setActiveChannelField("url");
+                      }}
+                      onBlur={() =>
+                        setTimeout(() => {
+                          setActiveChannelRowIdx((cur) => (cur === idx ? null : cur));
+                        }, 180)
+                      }
+                      onChange={(e) => {
+                        setActiveChannelRowIdx(idx);
+                        setActiveChannelField("url");
                         setModalSources((prev) =>
                           prev.map((item, i) =>
-                            i === idx ? { ...item, label: e.target.value } : item
+                            i === idx ? { ...item, url: e.target.value } : item
                           )
-                        )
-                      }
-                      placeholder={`Server ${idx + 1}`}
-                      className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                        );
+                      }}
+                      placeholder="https://embed-player-url... or type channel name"
+                      className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setModalSources((prev) => prev.filter((_, i) => i !== idx))}
-                      className="rounded-lg px-2 py-1 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer"
-                    >
-                      Remove
-                    </button>
+
+                    {showChannelPicker && (
+                      <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#161b26] divide-y divide-slate-200 dark:divide-white/5">
+                        {matchedChannels.length === 0 ? (
+                          <div className="px-2.5 py-2 text-[11px] text-slate-400">
+                            No matching channels found.
+                          </div>
+                        ) : (
+                          matchedChannels.slice(0, 12).map((ch) => {
+                            const chSources =
+                              Array.isArray(ch.sources) && ch.sources.length > 0
+                                ? ch.sources.filter((s) => s?.url)
+                                : ch.url
+                                ? [{ label: ch.name || "Server 1", url: ch.url }]
+                                : [];
+                            return (
+                              <button
+                                key={ch._id}
+                                type="button"
+                                disabled={chSources.length === 0}
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                  const mapped = chSources.map((s, sIdx) => ({
+                                    label:
+                                      chSources.length === 1
+                                        ? ch.name || s.label || `Server ${idx + 1}`
+                                        : `${ch.name} - ${s.label || `Server ${sIdx + 1}`}`,
+                                    url: s.url,
+                                  }));
+                                  setModalSources((prev) => {
+                                    const next = [...prev];
+                                    next.splice(idx, 1, ...mapped);
+                                    return next;
+                                  });
+                                  setActiveChannelRowIdx(null);
+                                }}
+                                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-white/5 disabled:opacity-40 cursor-pointer"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {ch.logoUrl && (
+                                    <img
+                                      src={ch.logoUrl}
+                                      alt=""
+                                      className="h-4 w-4 rounded object-contain shrink-0"
+                                    />
+                                  )}
+                                  <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                                    {ch.name}
+                                  </span>
+                                  {ch.category && (
+                                    <span className="text-[10px] text-slate-400 shrink-0">
+                                      ({ch.category})
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[10px] font-bold text-[var(--accent)] shrink-0">
+                                  Select
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <input
-                    type="url"
-                    value={src.url}
-                    onChange={(e) =>
-                      setModalSources((prev) =>
-                        prev.map((item, i) =>
-                          i === idx ? { ...item, url: e.target.value } : item
-                        )
-                      )
-                    }
-                    placeholder="https://embed-player-url..."
-                    className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-                  />
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">

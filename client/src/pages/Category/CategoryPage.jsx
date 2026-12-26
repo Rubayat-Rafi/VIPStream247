@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import Container from "../../components/container/Container";
@@ -74,6 +74,9 @@ function TeamBadge({ src, name }) {
   );
 }
 
+const INITIAL_VISIBLE_MATCHES = 10;
+const LOAD_MORE_STEP = 10;
+
 const CategoryPage = () => {
   const { sport: rawSport = "all", leagueSlug: rawLeagueSlug = null } = useParams();
   const [searchParams] = useSearchParams();
@@ -85,7 +88,23 @@ const CategoryPage = () => {
   const axiosPublic = useAxiosPublic();
   const { brand, matchDurationHours, homeBannerUrl } = useSiteSettings();
   const [selectedDate, setSelectedDate] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_MATCHES);
+  const [hasScrolled, setHasScrolled] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const loadMoreRef = useRef(null);
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE_MATCHES);
+    setHasScrolled(false);
+  }, [sport, leagueSlug, selectedDate]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (window.scrollY > 20) setHasScrolled(true);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30000);
@@ -154,13 +173,13 @@ const CategoryPage = () => {
     placeholderData: keepPreviousData,
   });
 
-  const grouped = useMemo(() => {
+  const sortedEvents = useMemo(() => {
     const visible =
       selectedDate === "all"
         ? events.filter((ev) => !isMatchFinished(ev, now, matchDurationHours))
         : events;
 
-    const sorted = [...visible].sort((a, b) => {
+    return [...visible].sort((a, b) => {
       const liveA = isMatchLive(a, now, matchDurationHours) ? 1 : 0;
       const liveB = isMatchLive(b, now, matchDurationHours) ? 1 : 0;
       if (liveA !== liveB) return liveB - liveA;
@@ -169,15 +188,36 @@ const CategoryPage = () => {
       if (Number.isFinite(tsA) && Number.isFinite(tsB)) return tsA - tsB;
       return String(a.strTimestamp || "").localeCompare(String(b.strTimestamp || ""));
     });
+  }, [events, selectedDate, now, matchDurationHours]);
 
+  const hasMore = visibleCount < sortedEvents.length;
+
+  useEffect(() => {
+    if (!hasMore || !hasScrolled) return;
+    const node = loadMoreRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + LOAD_MORE_STEP, sortedEvents.length));
+        }
+      },
+      { rootMargin: "120px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, hasScrolled, sortedEvents.length]);
+
+  const grouped = useMemo(() => {
     const map = new Map();
-    for (const ev of sorted) {
+    for (const ev of sortedEvents.slice(0, visibleCount)) {
       const key = formatLocalGroupHeader(ev);
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(ev);
     }
     return Array.from(map.entries());
-  }, [events, selectedDate, now, matchDurationHours]);
+  }, [sortedEvents, visibleCount]);
 
   return (
     <Container>
@@ -380,6 +420,25 @@ const CategoryPage = () => {
                       </div>
                     </div>
                   ))}
+                  {hasMore && (
+                    <div
+                      ref={loadMoreRef}
+                      className="border-t border-slate-200 dark:border-white/[0.06] py-3.5 text-center"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHasScrolled(true);
+                          setVisibleCount((prev) =>
+                            Math.min(prev + LOAD_MORE_STEP, sortedEvents.length)
+                          );
+                        }}
+                        className="rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 px-4 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/50 hover:text-[var(--accent)] transition-colors cursor-pointer"
+                      >
+                        Scroll or click for more ({sortedEvents.length - visibleCount} more)
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </section>

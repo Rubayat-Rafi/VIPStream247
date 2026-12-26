@@ -82,11 +82,15 @@ const PricingPlan = ({
   const { settings, isLoading } = useSiteSettings();
   const navigate = useNavigate();
 
+  const [selectedPlanId, setSelectedPlanId] = useState(null);
   const [checkoutNotice, setCheckoutNotice] = useState({ type: "", text: "" });
   const [redirectUrl, setRedirectUrl] = useState("");
   const [isExtendingEarly, setIsExtendingEarly] = useState(false);
 
   const plans = settings?.pricingPlans || [];
+  const getPlanKey = (p, idx) => String(p?.id || p?._id || idx);
+  const selectedPlan =
+    plans.find((p, idx) => getPlanKey(p, idx) === String(selectedPlanId)) || null;
   const affiliateConfig = settings?.affiliateConfig || {};
   const pricingContent = {
     ...DEFAULT_PRICING_CONTENT,
@@ -123,9 +127,17 @@ const PricingPlan = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isModal, onClose]);
 
-  const handlePlanClick = (e, plan) => {
+  const handleContinue = (e) => {
     e.preventDefault();
     setCheckoutNotice({ type: "", text: "" });
+
+    if (!selectedPlan) {
+      setCheckoutNotice({
+        type: "error",
+        text: "Please select a plan to continue.",
+      });
+      return;
+    }
 
     const token = localStorage.getItem("centgo_token");
     if (!user || !token) {
@@ -139,7 +151,7 @@ const PricingPlan = ({
       user?.hasPass && (!subEnd || subEnd > new Date())
     );
 
-    const paymentUrl = buildAffiliateUrl(plan, user.email, affiliateConfig);
+    const paymentUrl = buildAffiliateUrl(selectedPlan, user.email, affiliateConfig);
     if (!paymentUrl) {
       setCheckoutNotice({
         type: "error",
@@ -148,7 +160,7 @@ const PricingPlan = ({
       return;
     }
 
-    recordSelectedPlan(axiosSecure, plan);
+    recordSelectedPlan(axiosSecure, selectedPlan);
     setIsExtendingEarly(isGenuinelyActive);
     setRedirectUrl(paymentUrl);
   };
@@ -226,7 +238,9 @@ const PricingPlan = ({
         </div>
       ) : (
         <div className="flex flex-col gap-2 mt-3">
-          {plans.map((plan) => {
+          {plans.map((plan, idx) => {
+            const planKey = getPlanKey(plan, idx);
+            const isSelected = String(selectedPlanId) === planKey;
             const badgeText = plan.badge || plan.tagline;
             const duration = Number(plan.durationDays ?? plan.duration) || 30;
             const price = Number(plan.price ?? plan.offerPrice ?? 0);
@@ -246,19 +260,29 @@ const PricingPlan = ({
                 ? plan.features
                 : defaultFeatures;
 
+            const selectThisPlan = () => {
+              setSelectedPlanId(planKey);
+              if (checkoutNotice.text) setCheckoutNotice({ type: "", text: "" });
+            };
+
             return (
               <div
-                key={plan.id || plan._id}
+                key={planKey}
                 role="button"
                 tabIndex={0}
-                onClick={(e) => handlePlanClick(e, plan)}
+                aria-pressed={isSelected}
+                onClick={selectThisPlan}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    handlePlanClick(e, plan);
+                    selectThisPlan();
                   }
                 }}
-                className="group relative px-3 py-2 sm:px-3.5 sm:py-2.5 border border-[var(--accent)]/25 rounded-xl flex items-center justify-between transition-all duration-300 hover:border-[var(--accent)] hover:bg-[var(--accent)]/5 hover:shadow-sm cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                className={`group relative px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl flex items-center justify-between transition-all duration-200 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                  isSelected
+                    ? "border-2 border-[var(--accent)] bg-[var(--accent)]/10 shadow-sm"
+                    : "border border-[var(--accent)]/25 hover:border-[var(--accent)] hover:bg-[var(--accent)]/5"
+                }`}
               >
                 {badgeText && (
                   <div className="absolute -top-2 right-2.5 z-10">
@@ -271,6 +295,15 @@ const PricingPlan = ({
                 {/* Left content */}
                 <div className="relative z-10 flex-1 space-y-1 pr-2.5 min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
+                    <span
+                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-black transition-colors ${
+                        isSelected
+                          ? "border-[var(--accent)] bg-[var(--accent)] text-slate-950"
+                          : "border-slate-300 dark:border-white/25 text-transparent"
+                      }`}
+                    >
+                      ✓
+                    </span>
                     <h2 className="text-sm sm:text-base font-bold text-[var(--accent)]">
                       {plan.name || plan.label}
                     </h2>
@@ -342,6 +375,22 @@ const PricingPlan = ({
               </div>
             );
           })}
+
+          <button
+            type="button"
+            onClick={handleContinue}
+            className={`mt-2 w-full rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              selectedPlan
+                ? "bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-slate-950 shadow-md shadow-[var(--accent)]/20"
+                : "bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-white/15"
+            }`}
+          >
+            {selectedPlan
+              ? `Continue — ${selectedPlan.name || selectedPlan.label} ($${Number(
+                  selectedPlan.price ?? selectedPlan.offerPrice ?? 0
+                ).toFixed(2)})`
+              : "Select a Plan & Continue"}
+          </button>
         </div>
       )}
 
