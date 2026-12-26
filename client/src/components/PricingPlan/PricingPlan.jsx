@@ -112,7 +112,7 @@ const PricingPlan = ({
     if (!redirectUrl) return undefined;
     const timer = setTimeout(() => {
       window.location.assign(redirectUrl);
-    }, 1200);
+    }, 400);
     return () => clearTimeout(timer);
   }, [redirectUrl]);
 
@@ -446,7 +446,7 @@ const PricingPlan = ({
           <div className="relative mb-5 flex h-20 w-24 items-center justify-center">
             <div className="absolute inset-0 rounded-full bg-orange-500/15 blur-xl" />
             <div
-              style={{ animation: "fly-trail 1.4s ease-in-out infinite" }}
+              style={{ animation: "fly-trail 0.8s ease-in-out infinite" }}
               className="mr-1 flex flex-col items-end gap-1.5"
             >
               <span className="h-0.5 w-6 rounded-full bg-orange-400/80" />
@@ -458,7 +458,7 @@ const PricingPlan = ({
               fill="none"
               stroke="currentColor"
               strokeWidth={1.8}
-              style={{ animation: "fly-glide 1.4s ease-in-out infinite" }}
+              style={{ animation: "fly-glide 0.8s ease-in-out infinite" }}
               className="relative h-10 w-10 text-orange-400 drop-shadow-[0_0_12px_rgba(251,146,60,0.45)]"
             >
               <path
