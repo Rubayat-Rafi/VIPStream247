@@ -10,7 +10,8 @@ export function parseMatchTimestamp(ev) {
   if (ev?.dateEvent) {
     const t = String(ev.strTime || "20:00:00").trim();
     const normT = t.length === 5 ? `${t}:00` : t;
-    const ms = new Date(`${String(ev.dateEvent).trim()}T${normT}Z`).getTime();
+    const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normT);
+    const ms = new Date(`${String(ev.dateEvent).trim()}T${hasTz ? normT : `${normT}Z`}`).getTime();
     if (Number.isFinite(ms)) return ms;
   }
   return NaN;
@@ -73,14 +74,27 @@ export function formatCountdown(ev, nowMs = Date.now()) {
   return `${secs}s`;
 }
 
+function getLocalTzAbbr(date) {
+  try {
+    return (
+      new Intl.DateTimeFormat("en-US", { timeZoneName: "short" })
+        .formatToParts(date)
+        .find((p) => p.type === "timeZoneName")?.value || ""
+    );
+  } catch {
+    return "";
+  }
+}
+
 export function formatLocalGroupHeader(ev) {
   const ms = parseMatchTimestamp(ev);
   if (Number.isFinite(ms)) {
     const d = new Date(ms);
     const hh = String(d.getHours()).padStart(2, "0");
     const mm = String(d.getMinutes()).padStart(2, "0");
+    const tz = getLocalTzAbbr(d);
     const monthDay = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    return `${hh}:${mm} - ${monthDay}`;
+    return `${hh}:${mm}${tz ? ` ${tz}` : ""} - ${monthDay}`;
   }
   const shortTime = String(ev?.strTime || "20:00").slice(0, 5);
   return `${shortTime} - ${ev?.dateEvent || ""}`;
@@ -97,7 +111,8 @@ export function formatLocalMatchDate(ev) {
     });
     const hh = String(d.getHours()).padStart(2, "0");
     const mm = String(d.getMinutes()).padStart(2, "0");
-    return `${datePart} at ${hh}:${mm}`;
+    const tz = getLocalTzAbbr(d);
+    return `${datePart} at ${hh}:${mm}${tz ? ` ${tz}` : ""}`;
   }
   const timePart = String(ev?.strTime || "20:00").slice(0, 5);
   return `${ev?.dateEvent || ""} at ${timePart}`;

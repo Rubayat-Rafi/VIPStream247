@@ -1849,7 +1849,8 @@ async function getLiveOverview(_req, res) {
     if (ev?.dateEvent) {
       const t = String(ev.strTime || "20:00:00").trim();
       const normT = t.length === 5 ? `${t}:00` : t;
-      const ms = new Date(`${String(ev.dateEvent).trim()}T${normT}Z`).getTime();
+      const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normT);
+      const ms = new Date(`${String(ev.dateEvent).trim()}T${hasTz ? normT : `${normT}Z`}`).getTime();
       if (Number.isFinite(ms)) return ms;
     }
     return NaN;

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { useApp } from "../../context/AppContext";
 import { useAxiosPublic } from "../../hooks/useAxiosPublic";
+import { formatLocalGroupHeader } from "../../utils/matchTime";
 
 const SearchModal = () => {
   const { searchOpen, setSearchOpen } = useApp();
@@ -132,7 +133,9 @@ const SearchModal = () => {
                       <div className="font-medium text-slate-900 dark:text-white">{ev.strEvent}</div>
                       <div className="text-[11px] text-slate-400">{ev.strLeague}</div>
                     </div>
-                    <span className="text-[11px] text-[var(--accent)] font-medium">{ev.dateEvent}</span>
+                    <span className="text-[11px] text-[var(--accent)] font-medium whitespace-nowrap shrink-0">
+                      {formatLocalGroupHeader(ev)}
+                    </span>
                   </Link>
                 ))}
               </div>

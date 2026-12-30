@@ -104,6 +104,7 @@ const CategoryPage = () => {
   }, []);
 
   const dateTabs = useMemo(() => buildDateTabs(), []);
+  const tzOffset = useMemo(() => new Date().getTimezoneOffset(), []);
 
   const { data: sports = [] } = useQuery({
     queryKey: ["sports"],
@@ -151,11 +152,20 @@ const CategoryPage = () => {
   });
 
   const { data: events = [], isLoading: loading } = useQuery({
-    queryKey: ["events", sport, leagueSlug, selectedDate],
+    queryKey: [
+      "events",
+      sport,
+      leagueSlug,
+      selectedDate,
+      selectedDate !== "all" ? tzOffset : "all",
+    ],
     queryFn: async () => {
       const params = new URLSearchParams({ sport });
       if (leagueSlug) params.set("league", leagueSlug);
-      if (selectedDate !== "all") params.set("date", selectedDate);
+      if (selectedDate !== "all") {
+        params.set("date", selectedDate);
+        params.set("tzOffset", String(tzOffset));
+      }
       const res = await axiosPublic.get(`/events?${params.toString()}`);
       return res.data?.events || [];
     },

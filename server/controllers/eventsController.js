@@ -35,7 +35,8 @@ function parseUtcMs(ev) {
   if (ev?.dateEvent) {
     const t = String(ev.strTime || "20:00:00").trim();
     const normT = t.length === 5 ? `${t}:00` : t;
-    const ms = new Date(`${String(ev.dateEvent).trim()}T${normT}Z`).getTime();
+    const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normT);
+    const ms = new Date(`${String(ev.dateEvent).trim()}T${hasTz ? normT : `${normT}Z`}`).getTime();
     if (Number.isFinite(ms)) return ms;
   }
   return NaN;
@@ -54,8 +55,16 @@ async function listEvents(req, res) {
   const league = req.query.league ? String(req.query.league) : null;
   const date = req.query.date ? String(req.query.date) : null;
   const q = req.query.q ? String(req.query.q).trim() : null;
+  const rawTzOffset = req.query.tzOffset;
+  const parsedTzOffset =
+    rawTzOffset !== undefined && rawTzOffset !== "" ? Number(rawTzOffset) : NaN;
+  const tzOffset =
+    Number.isInteger(parsedTzOffset) && parsedTzOffset >= -840 && parsedTzOffset <= 840
+      ? parsedTzOffset
+      : null;
 
-  const cacheKey = `events:${sport}:${league || ""}:${date || "all"}:${(q || "").toLowerCase()}`;
+  const tzKey = date && date !== "all" && tzOffset !== null ? tzOffset : "utc";
+  const cacheKey = `events:${sport}:${league || ""}:${date || "all"}:${tzKey}:${(q || "").toLowerCase()}`;
   const cached = cache.get(cacheKey);
   if (cached !== undefined) {
     cache.setPublicCacheHeaders(res, true);
@@ -67,12 +76,23 @@ async function listEvents(req, res) {
     query.sport = sport;
   }
   const andConditions = [];
+  let localWindow = null;
 
   if (league) {
     andConditions.push({ $or: [{ leagueSlug: league }, { idLeague: league }] });
   }
   if (date && date !== "all") {
-    query.dateEvent = date;
+    if (tzOffset !== null && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      const [y, m, d] = date.split("-").map(Number);
+      const localStartMs = Date.UTC(y, m - 1, d, 0, 0, 0, 0) + tzOffset * 60 * 1000;
+      const localEndMs = localStartMs + 24 * 60 * 60 * 1000;
+      const prevDate = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+      const nextDate = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+      query.dateEvent = { $in: [prevDate, date, nextDate] };
+      localWindow = { startMs: localStartMs, endMs: localEndMs };
+    } else {
+      query.dateEvent = date;
+    }
   }
   if (q) {
     const regex = new RegExp(escapeRegex(q), "i");
@@ -90,11 +110,18 @@ async function listEvents(req, res) {
     query.$and = andConditions;
   }
 
-  const rawEvents = await getDb()
+  let rawEvents = await getDb()
     .collection("matches")
     .find(query)
     .sort({ strTimestamp: 1 })
     .toArray();
+
+  if (localWindow) {
+    rawEvents = rawEvents.filter((ev) => {
+      const ms = parseUtcMs(ev);
+      return Number.isFinite(ms) && ms >= localWindow.startMs && ms < localWindow.endMs;
+    });
+  }
 
   const events = rawEvents.map(stripPrivateStreamFields);
   const payload = { sport, count: events.length, events };
