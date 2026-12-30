@@ -591,6 +591,19 @@ async function updateMatch(req, res) {
   }
 
   const db = getDb();
+  if ((updates.dateEvent !== undefined || updates.strTime !== undefined) && body.strTimestamp === undefined) {
+    const existingMatch = await db
+      .collection("matches")
+      .findOne({ _id: objId }, { projection: { dateEvent: 1, strTime: 1 } });
+    if (existingMatch) {
+      const nextDate = updates.dateEvent ?? existingMatch.dateEvent;
+      const rawTime = String(updates.strTime ?? existingMatch.strTime ?? "00:00:00").trim();
+      const nextTime = rawTime.length === 5 ? `${rawTime}:00` : rawTime || "00:00:00";
+      if (nextDate) {
+        updates.strTimestamp = `${nextDate}T${nextTime}Z`;
+      }
+    }
+  }
   const result = await db
     .collection("matches")
     .findOneAndUpdate({ _id: objId }, { $set: updates }, { returnDocument: "after" });
@@ -618,7 +631,7 @@ async function cleanupUnusedMatchCdnImages(deletedMatch, db) {
 
   let removedCount = 0;
   for (const url of candidates) {
-    const [inOtherMatch, inLeague, inSettings] = await Promise.all([
+    const [inOtherMatch, inLeague, inSport, inChannel, inSettings] = await Promise.all([
       db.collection("matches").findOne(
         {
           $or: [
@@ -631,13 +644,27 @@ async function cleanupUnusedMatchCdnImages(deletedMatch, db) {
         { projection: { _id: 1 } }
       ),
       db.collection("leagues").findOne({ badge: url }, { projection: { _id: 1 } }),
+      db.collection("sports").findOne(
+        { $or: [{ imageUrl: url }, { bannerUrl: url }] },
+        { projection: { _id: 1 } }
+      ),
+      db.collection("channels").findOne({ logoUrl: url }, { projection: { _id: 1 } }),
       db.collection("site_settings").findOne(
-        { _id: "default", $or: [{ logoUrl: url }, { lightLogoUrl: url }, { faviconUrl: url }] },
+        {
+          _id: "default",
+          $or: [
+            { logoUrl: url },
+            { lightLogoUrl: url },
+            { faviconUrl: url },
+            { homeImageUrl: url },
+            { homeBannerUrl: url },
+          ],
+        },
         { projection: { _id: 1 } }
       ),
     ]);
 
-    if (inOtherMatch || inLeague || inSettings) continue;
+    if (inOtherMatch || inLeague || inSport || inChannel || inSettings) continue;
 
     await db.collection("cdn_assets").deleteMany({ cdnUrl: url });
     await deleteImageFromCdn(url);
@@ -756,7 +783,7 @@ async function deleteStream(req, res) {
   return res.json({ ok: true });
 }
 
-function resolvePlanExpiry({ hasPass, durationDays, planExpiresAt, existing }) {
+function resolvePlanExpiry({ hasPass, durationDays, planExpiresAt, existing, fallbackDays = 30 }) {
   if (!hasPass) return null;
   if (planExpiresAt !== undefined && planExpiresAt !== null && String(planExpiresAt).trim() !== "") {
     const parsed = new Date(planExpiresAt);
@@ -764,7 +791,12 @@ function resolvePlanExpiry({ hasPass, durationDays, planExpiresAt, existing }) {
       return parsed;
     }
   }
-  const days = Number(durationDays) > 0 ? Number(durationDays) : 30;
+  const days =
+    Number(durationDays) > 0
+      ? Number(durationDays)
+      : Number(fallbackDays) > 0
+      ? Number(fallbackDays)
+      : 30;
   const baseMs =
     existing?.hasPass && existing?.planExpiresAt && new Date(existing.planExpiresAt) > new Date()
       ? new Date(existing.planExpiresAt).getTime()
@@ -975,11 +1007,15 @@ async function createUserByAdmin(req, res) {
 
   const activePass = Boolean(hasPass);
   const finalPlanName = activePass ? String(plan || "1 Month Pass").trim() : "Free";
+  const matchedPlanForCreate = activePass
+    ? await findPricingPlanByName(db, finalPlanName)
+    : null;
   const expiry = resolvePlanExpiry({
     hasPass: activePass,
     durationDays,
     planExpiresAt,
     existing: null,
+    fallbackDays: matchedPlanForCreate?.durationDays,
   });
 
   let resolvedDeviceLimit = 0;
@@ -1131,11 +1167,18 @@ async function updateUserAccess(req, res) {
   if (hasPass === true || (hasPass === undefined && (durationDays !== undefined || planExpiresAt !== undefined))) {
     const targetHasPass = hasPass !== undefined ? Boolean(hasPass) : Boolean(existing.hasPass);
     if (targetHasPass) {
+      const targetPlanName = updates.plan || existing.plan;
+      const matchedPlanForUpdate =
+        !(Number(durationDays) > 0) &&
+        !(planExpiresAt !== undefined && planExpiresAt !== null && String(planExpiresAt).trim() !== "")
+          ? await findPricingPlanByName(db, targetPlanName)
+          : null;
       updates.planExpiresAt = resolvePlanExpiry({
         hasPass: true,
         durationDays,
         planExpiresAt,
         existing,
+        fallbackDays: matchedPlanForUpdate?.durationDays,
       });
       updates.notifiedDaysLeft = [];
       if (deviceLimit !== undefined && deviceLimit !== "") {
@@ -1317,6 +1360,7 @@ async function grantSubscriptionByEmail(req, res) {
     durationDays,
     planExpiresAt,
     existing,
+    fallbackDays: matchedPlan?.durationDays,
   });
 
   const parsedAmount = Number(amount);
@@ -1448,11 +1492,16 @@ async function testSmtpSettings(req, res) {
     return res.status(400).json({ error: "A valid recipient email is required" });
   }
   try {
-    await sendSubscriptionEmail(
+    const result = await sendSubscriptionEmail(
       { email: targetEmail, name: req.user?.name || "Admin Test" },
       { name: "SMTP Test Plan", duration: 30, offerPrice: 0 },
       new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
     );
+    if (!result) {
+      return res.status(400).json({
+        error: "Email not sent. Please configure a valid Brevo API key first.",
+      });
+    }
     return res.json({ ok: true, message: `Test email sent to ${targetEmail}` });
   } catch (err) {
     return res.status(500).json({

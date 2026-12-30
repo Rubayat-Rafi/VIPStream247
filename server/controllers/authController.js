@@ -28,7 +28,7 @@ async function me(req, res) {
 async function login(req, res) {
   const { email, password } = req.body || {};
   const normalizedEmail = String(email || "").trim().toLowerCase();
-  if (!normalizedEmail || !password || String(password).length > 128) {
+  if (!normalizedEmail || typeof password !== "string" || !password || password.length > 128) {
     return res.status(400).json({ error: "Valid email and password are required" });
   }
 
@@ -76,7 +76,7 @@ async function register(req, res) {
   if (!normalizedEmail || !EMAIL_RE.test(normalizedEmail) || normalizedEmail.length > 160) {
     return res.status(400).json({ error: "A valid email address is required" });
   }
-  if (!password || String(password).length < 6 || String(password).length > 128) {
+  if (typeof password !== "string" || password.length < 6 || password.length > 128) {
     return res.status(400).json({ error: "Password must be 6–128 characters" });
   }
 
@@ -86,9 +86,10 @@ async function register(req, res) {
     return res.status(409).json({ error: "An account with this email already exists" });
   }
 
+  const safeName = typeof name === "string" ? name.trim() : "";
   const newUserDoc = {
     email: normalizedEmail,
-    name: (name?.trim() || normalizedEmail.split("@")[0]).slice(0, 80),
+    name: (safeName || normalizedEmail.split("@")[0]).slice(0, 80),
     passwordHash: hashPassword(password),
     role: "user",
     hasPass: false,
@@ -338,6 +339,12 @@ async function changePassword(req, res) {
       },
     }
   );
+  if (req.tokenId) {
+    await db.collection("sessions").deleteMany({
+      email: user.email,
+      token: { $ne: req.tokenId },
+    });
+  }
 
   return res.json({ ok: true, message: "Password updated successfully." });
 }

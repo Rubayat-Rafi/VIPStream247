@@ -148,7 +148,10 @@ async function offerWebhook(req, res) {
       ? Math.max(Number(user.deviceLimit) || 1, incomingDeviceLimit)
       : incomingDeviceLimit;
     const finalAmount =
-      amount !== undefined && amount !== null && Number.isFinite(Number(amount))
+      amount !== undefined &&
+      amount !== null &&
+      String(amount).trim() !== "" &&
+      Number.isFinite(Number(amount))
         ? Number(amount)
         : Number(matchedPlan.price) || 0;
 

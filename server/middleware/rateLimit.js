@@ -1,8 +1,7 @@
 const stores = new Map();
 
 function getClientIp(req) {
-  const fwd = String(req.headers["x-forwarded-for"] || "");
-  return fwd.split(",")[0].trim() || String(req.socket?.remoteAddress || "unknown");
+  return String(req.ip || req.socket?.remoteAddress || "unknown").trim();
 }
 
 function createRateLimiter({

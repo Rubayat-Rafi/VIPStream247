@@ -366,13 +366,23 @@ const PricingManagePage = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const id =
+    let id =
       editingId ||
       (form.id.trim() ||
         form.label
           .trim()
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-"));
+    if (!editingId) {
+      const existingIds = new Set(plans.map((p) => String(p?.id || "")));
+      const baseId = id || "plan";
+      id = baseId;
+      let suffix = 2;
+      while (existingIds.has(id)) {
+        id = `${baseId}-${suffix}`;
+        suffix += 1;
+      }
+    }
 
     const planObj = {
       id,

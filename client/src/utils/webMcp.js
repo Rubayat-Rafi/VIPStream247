@@ -19,7 +19,9 @@ export function registerWebMcpTools(navigate) {
   toolsRegistered = true;
 
   const apiBase = (
-    import.meta.env.VITE_API_URL || "https://vipstream247-production.up.railway.app/api"
+    import.meta.env.VITE_API_BASE_URL ||
+    import.meta.env.VITE_API_URL ||
+    "https://vipstream247-production.up.railway.app/api"
   ).replace(/\/+$/, "");
 
   const tools = [

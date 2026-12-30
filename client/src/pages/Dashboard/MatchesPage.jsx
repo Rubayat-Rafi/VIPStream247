@@ -668,6 +668,8 @@ const MatchesPage = () => {
           onClick={() => {
             setTab("platform");
             setDbStatus("live");
+            setDbSport("all");
+            setDbQuery("");
           }}
           className="text-left rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-3 hover:border-[var(--accent)]/60 transition-colors cursor-pointer"
         >

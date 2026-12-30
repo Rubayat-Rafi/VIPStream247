@@ -19,6 +19,7 @@ const SettingsPage = () => {
   const fileInputRef = useRef(null);
   const lightFileInputRef = useRef(null);
   const faviconInputRef = useRef(null);
+  const initializedRef = useRef(false);
 
   const [brand, setBrand] = useState("ViaPlayCast");
   const [tagline, setTagline] = useState("ViaPlayCast Live Sports");
@@ -62,7 +63,8 @@ const SettingsPage = () => {
   const siteSettings = adminSettingsRes?.settings;
 
   useEffect(() => {
-    if (siteSettings) {
+    if (siteSettings && !initializedRef.current) {
+      initializedRef.current = true;
       setBrand(siteSettings.brand || "ViaPlayCast");
       setTagline(siteSettings.tagline || "ViaPlayCast Live Sports");
       setLogoUrl(siteSettings.logoUrl || "");

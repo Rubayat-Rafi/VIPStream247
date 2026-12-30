@@ -433,12 +433,12 @@ const ContactsPage = () => {
       <ConfirmDeleteModal
         open={Boolean(deleteTarget)}
         title="Delete Contact Message"
-        message={
+        description={
           deleteTarget
             ? `Are you sure you want to delete the message from "${deleteTarget.name}" (${deleteTarget.email})?`
             : ""
         }
-        loading={deleteMutation.isPending}
+        isPending={deleteMutation.isPending}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget?._id) deleteMutation.mutate(deleteTarget._id);

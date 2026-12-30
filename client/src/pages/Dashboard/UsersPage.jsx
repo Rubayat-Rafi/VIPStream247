@@ -157,7 +157,7 @@ function PlanFieldsSection({ plans, state, setState, showToggle = true }) {
           </label>
           <input
             type="number"
-            min={1}
+            min={0}
             max={50}
             value={state.deviceLimit ?? ""}
             onChange={(e) => setState((prev) => ({ ...prev, deviceLimit: e.target.value }))}
@@ -245,6 +245,7 @@ const UsersPage = () => {
     plan: "Free",
     deviceLimit: "0",
     durationDays: "",
+    price: "",
     planExpiresAt: "",
   });
 

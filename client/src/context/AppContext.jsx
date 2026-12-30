@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import axiosPublic from "../hooks/useAxiosPublic";
 import { useSiteSettings } from "../hooks/useSiteSettings";
 
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
+  const queryClient = useQueryClient();
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem("centgo_theme") || "dark";
   });
@@ -128,10 +130,17 @@ export function AppProvider({ children }) {
     setUser(userData);
   };
 
+  const clearAdminCaches = () => {
+    queryClient.removeQueries({
+      predicate: (q) => String(q.queryKey?.[0] || "").startsWith("admin-"),
+    });
+  };
+
   const clearAuth = () => {
     localStorage.removeItem("centgo_token");
     setUser(null);
     setAuthLoading(false);
+    clearAdminCaches();
   };
 
   const logout = async () => {
@@ -143,6 +152,7 @@ export function AppProvider({ children }) {
     }
     localStorage.removeItem("centgo_token");
     setUser(null);
+    clearAdminCaches();
   };
 
   return (

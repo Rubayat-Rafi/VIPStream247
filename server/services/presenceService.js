@@ -59,6 +59,7 @@ async function pingPresence(
   pruneVisitors(nowMs);
 
   const prev = activeVisitors.get(cleanId);
+  if (!prev && activeVisitors.size >= 10000) return;
   const displayName = user?.name || "Guest Visitor";
   const isGuest = !user;
   const cleanSlug = String(matchSlug || "").trim().slice(0, 140);

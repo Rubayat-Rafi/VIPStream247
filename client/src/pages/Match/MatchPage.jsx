@@ -97,7 +97,7 @@ const MatchPage = () => {
   const { slug: rawSlug } = useParams();
   const slug = rawSlug ? String(rawSlug).split("&")[0] : "";
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user } = useApp();
+  const { user, authLoading } = useApp();
   const axiosPublic = useAxiosPublic();
   const { brand, matchDurationHours } = useSiteSettings();
 
@@ -124,6 +124,7 @@ const MatchPage = () => {
       });
       return res.data?.event || null;
     },
+    enabled: Boolean(slug) && !authLoading,
     staleTime: 5 * 1000,
     refetchInterval: 10 * 1000,
     refetchOnWindowFocus: true,

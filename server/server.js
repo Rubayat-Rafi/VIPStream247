@@ -66,7 +66,7 @@ app.use((req, res, next) => {
       if (err) return origJson(body);
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       res.setHeader("Content-Encoding", "gzip");
-      res.setHeader("Vary", "Accept-Encoding");
+      res.append("Vary", "Accept-Encoding");
       return res.send(compressed);
     });
     return res;

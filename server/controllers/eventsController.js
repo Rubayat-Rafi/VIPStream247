@@ -4,8 +4,7 @@ const cache = require("../utils/cache");
 const { alertMissingServer } = require("../services/presenceService");
 
 function getClientIpHash(req) {
-  const fwd = String(req.headers["x-forwarded-for"] || "");
-  const rawIp = fwd.split(",")[0].trim() || String(req.socket?.remoteAddress || "unknown");
+  const rawIp = String(req.ip || req.socket?.remoteAddress || "unknown").trim();
   const salt = process.env.SESSION_SECRET || "trial_salt";
   return crypto.createHmac("sha256", salt).update(rawIp).digest("hex");
 }

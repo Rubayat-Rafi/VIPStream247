@@ -31,7 +31,7 @@ function ChannelLogo({ logoUrl, name, sizeClass = "h-7 w-7", textClass = "text-[
 }
 
 const ChannelsPage = () => {
-  const { user } = useApp();
+  const { user, authLoading } = useApp();
   const axiosPublic = useAxiosPublic();
   const axiosSecure = useAxiosSecure();
   const { brand } = useSiteSettings();
@@ -100,7 +100,7 @@ const ChannelsPage = () => {
       const client = user ? axiosSecure : axiosPublic;
       return (await client.get(`/channels/${activeChannelSlug}`)).data?.channel || null;
     },
-    enabled: Boolean(activeChannelSlug),
+    enabled: Boolean(activeChannelSlug) && !authLoading,
   });
 
   const sources = detailData?.sources || [];
