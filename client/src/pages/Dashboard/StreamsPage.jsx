@@ -360,10 +360,15 @@ const StreamsPage = () => {
     queryFn: async () => (await axiosSecure.get("/admin/matches")).data?.matches || [],
   });
 
-  const { data: channels = [], isLoading: isLoadingChannels } = useQuery({
+  const { data: rawChannels = [], isLoading: isLoadingChannels } = useQuery({
     queryKey: ["admin-channels"],
     queryFn: async () => (await axiosSecure.get("/admin/channels")).data?.channels || [],
   });
+
+  const channels = useMemo(
+    () => (Array.isArray(rawChannels) ? rawChannels : rawChannels?.channels || []),
+    [rawChannels]
+  );
 
   const sportNameBySlug = useMemo(() => {
     const map = new Map([["all", "All Categories"]]);

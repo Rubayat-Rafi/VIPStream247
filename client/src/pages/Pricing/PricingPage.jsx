@@ -1,5 +1,5 @@
 import Container from "../../components/container/Container";
-import PricingPlan, { PricingHighlights } from "../../components/PricingPlan/PricingPlan";
+import PricingPlan from "../../components/PricingPlan/PricingPlan";
 import { usePageMeta } from "../../hooks/usePageMeta";
 import { useSiteSettings } from "../../hooks/useSiteSettings";
 
@@ -12,15 +12,8 @@ const PricingPage = () => {
 
   return (
     <Container>
-      <div className="mx-auto max-w-[1000px] py-4 sm:py-6">
-        <div className="grid grid-cols-1 md:grid-cols-[430px_minmax(0,510px)] justify-center items-start gap-4 sm:gap-5">
-          <div className="order-2 md:order-1">
-            <PricingHighlights />
-          </div>
-          <div className="order-1 md:order-2">
-            <PricingPlan />
-          </div>
-        </div>
+      <div className="mx-auto max-w-[1242px] py-2 sm:py-4">
+        <PricingPlan />
       </div>
     </Container>
   );

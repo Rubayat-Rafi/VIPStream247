@@ -37,6 +37,9 @@ const SearchModal = () => {
     enabled: Boolean(searchOpen && debouncedQuery),
   });
 
+  const leagues = Array.isArray(results?.leagues) ? results.leagues : [];
+  const events = Array.isArray(results?.events) ? results.events : [];
+
   if (!searchOpen) return null;
 
   return (
@@ -85,19 +88,19 @@ const SearchModal = () => {
             </div>
           )}
 
-          {!isFetching && debouncedQuery && results.leagues?.length === 0 && results.events?.length === 0 && (
+          {!isFetching && debouncedQuery && leagues.length === 0 && events.length === 0 && (
             <p className="px-2 py-6 text-center text-xs text-slate-400">
               No matches or leagues found for &ldquo;{debouncedQuery}&rdquo;.
             </p>
           )}
 
-          {results.leagues?.length > 0 && (
+          {leagues.length > 0 && (
             <div>
               <div className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Leagues ({results.leagues.length})
+                Leagues ({leagues.length})
               </div>
               <div className="space-y-1">
-                {results.leagues.map((l) => (
+                {leagues.map((l) => (
                   <Link
                     key={l.id}
                     to={`/cate/${l.sport}/${l.slug}`}
@@ -112,13 +115,13 @@ const SearchModal = () => {
             </div>
           )}
 
-          {results.events?.length > 0 && (
+          {events.length > 0 && (
             <div>
               <div className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Matches ({results.events.length})
+                Matches ({events.length})
               </div>
               <div className="space-y-1">
-                {results.events.map((ev) => (
+                {events.map((ev) => (
                   <Link
                     key={ev.idEvent}
                     to={`/match/${ev.slug}`}

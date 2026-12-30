@@ -2,16 +2,9 @@ const { ObjectId } = require("mongodb");
 const { getDb } = require("../db/mongo");
 const cache = require("../utils/cache");
 const { pingPresence } = require("../services/presenceService");
+const { normalizePricingContent } = require("../utils/pricingContent");
 
 const SITE_SETTINGS_TTL_MS = 5 * 60 * 1000;
-const DEFAULT_PRICING_HIGHLIGHTS = [
-  "Monthly Premium Pass: 24/7 Free Customer Support",
-  "Instant Account Activation",
-  "Access to Over 50+ Sports Channels in One Place",
-  "Pay-Per-View (PPV) Events",
-  "No Geo-restriction",
-  "Easy Access",
-];
 
 async function presencePing(req, res) {
   cache.setPrivateNoStore(res);
@@ -68,26 +61,7 @@ async function siteSettings(_req, res) {
     showBrandText: Boolean(settings?.showBrandText),
     defaultTheme: settings?.defaultTheme || "dark",
     pricingPlans,
-    pricingContent: {
-      heading: settings?.pricingContent?.heading || "Select plan",
-      description:
-        settings?.pricingContent?.description ||
-        "Watch RODEO, NFL, NCA, MLB, NHL, NBA, SOCCER, FIGHT, RUGBY, RACING, AWARD, COMIC & More!",
-      highlights:
-        Array.isArray(settings?.pricingContent?.highlights) &&
-        settings.pricingContent.highlights.length > 0
-          ? settings.pricingContent.highlights
-          : DEFAULT_PRICING_HIGHLIGHTS,
-      trustLine1:
-        settings?.pricingContent?.trustLine1 ||
-        "Complete this purchase through our partner service - KLIKOMICS",
-      trustLine2:
-        settings?.pricingContent?.trustLine2 ||
-        "No Rebill: One-time payment, no auto-renewal.",
-      trustLine3:
-        settings?.pricingContent?.trustLine3 ||
-        "Instant Activation! Check Your Email Inbox For Stream Access Details.",
-    },
+    pricingContent: normalizePricingContent(settings?.pricingContent),
     affiliateConfig: {
       provider: ["o18a", "affshub", "custom"].includes(settings?.affiliateConfig?.provider)
         ? settings.affiliateConfig.provider

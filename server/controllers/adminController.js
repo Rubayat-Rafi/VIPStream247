@@ -5,6 +5,7 @@ const { getLivePresence, recordNotification } = require("../services/presenceSer
 const { sendSubscriptionEmail, sendContactReplyEmail } = require("../utils/sendSubscriptionEmail");
 const { normalizeOriginList, setDynamicOrigins } = require("../utils/origins");
 const cache = require("../utils/cache");
+const { normalizePricingContent } = require("../utils/pricingContent");
 const {
   MAX_UPLOAD_BYTES,
   uploadBufferToCdn,
@@ -1387,15 +1388,6 @@ function cleanHex(val, fallback) {
   return HEX_COLOR_RE.test(s) ? s : fallback;
 }
 
-const DEFAULT_PRICING_HIGHLIGHTS = [
-  "Monthly Premium Pass: 24/7 Free Customer Support",
-  "Instant Account Activation",
-  "Access to Over 50+ Sports Channels in One Place",
-  "Pay-Per-View (PPV) Events",
-  "No Geo-restriction",
-  "Easy Access",
-];
-
 async function getAdminSiteSettings(_req, res) {
   const settings = await getDb().collection("site_settings").findOne({ _id: "default" });
   return res.json({
@@ -1405,26 +1397,7 @@ async function getAdminSiteSettings(_req, res) {
         ? settings.pricingPlans.map(({ monthlyNote, badgeColor, ...rest }) => rest)
         : [],
       allowedOrigins: Array.isArray(settings?.allowedOrigins) ? settings.allowedOrigins : [],
-      pricingContent: {
-        heading: settings?.pricingContent?.heading || "Select plan",
-        description:
-          settings?.pricingContent?.description ||
-          "Watch RODEO, NFL, NCA, MLB, NHL, NBA, SOCCER, FIGHT, RUGBY, RACING, AWARD, COMIC & More!",
-        highlights:
-          Array.isArray(settings?.pricingContent?.highlights) &&
-          settings.pricingContent.highlights.length > 0
-            ? settings.pricingContent.highlights
-            : DEFAULT_PRICING_HIGHLIGHTS,
-        trustLine1:
-          settings?.pricingContent?.trustLine1 ||
-          "Complete this purchase through our partner service - KLIKOMICS",
-        trustLine2:
-          settings?.pricingContent?.trustLine2 ||
-          "No Rebill: One-time payment, no auto-renewal.",
-        trustLine3:
-          settings?.pricingContent?.trustLine3 ||
-          "Instant Activation! Check Your Email Inbox For Stream Access Details.",
-      },
+      pricingContent: normalizePricingContent(settings?.pricingContent),
       themeColors: {
         accentColor: settings?.themeColors?.accentColor || "#16c75a",
         accentHoverColor: settings?.themeColors?.accentHoverColor || "#19d863",
@@ -1564,16 +1537,7 @@ async function updateSiteSettings(req, res) {
     });
   }
   if (pricingContent && typeof pricingContent === "object") {
-    updates.pricingContent = {
-      heading: String(pricingContent.heading || "").trim(),
-      description: String(pricingContent.description || "").trim(),
-      highlights: Array.isArray(pricingContent.highlights)
-        ? pricingContent.highlights.map((h) => String(h || "").trim()).filter(Boolean)
-        : DEFAULT_PRICING_HIGHLIGHTS,
-      trustLine1: String(pricingContent.trustLine1 || "").trim(),
-      trustLine2: String(pricingContent.trustLine2 || "").trim(),
-      trustLine3: String(pricingContent.trustLine3 || "").trim(),
-    };
+    updates.pricingContent = normalizePricingContent(pricingContent);
   }
   if (affiliateConfig && typeof affiliateConfig === "object") {
     const rawProvider = String(affiliateConfig.provider || "o18a").trim().toLowerCase();

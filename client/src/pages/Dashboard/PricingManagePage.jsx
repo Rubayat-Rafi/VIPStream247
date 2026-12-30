@@ -34,39 +34,62 @@ const CUSTOM_TEMPLATE_PLACEHOLDERS = [
   "{email}",
 ];
 
-const DEFAULT_PRICING_HIGHLIGHTS = [
-  "Monthly Premium Pass: 24/7 Free Customer Support",
-  "Instant Account Activation",
-  "Access to Over 50+ Sports Channels in One Place",
-  "Pay-Per-View (PPV) Events",
-  "No Geo-restriction",
-  "Easy Access",
+const DEFAULT_COMPARE_COLUMNS = ["Basic", "Plus", "Premium"];
+
+const DEFAULT_COMPARE_ROWS = [
+  { feature: "Picture quality", values: ["HD", "Full HD", "4K Ultra HD"] },
+  { feature: "Live TV channels", values: ["100+", "300+", "500+"] },
+  { feature: "Screens at a time", values: ["1", "2", "4"] },
+  { feature: "Movies & series", values: ["—", "✓", "✓"] },
+  { feature: "Sports channels", values: ["—", "—", "✓"] },
+  { feature: "Devices", values: ["Mobile & Smart TV", "Mobile, Smart TV & TV Box", "All devices"] },
+  { feature: "Support", values: ["Email", "24/7 live chat", "Priority"] },
 ];
 
 const EMPTY_PRICING_CONTENT = {
-  heading: "Select plan",
-  description:
-    "Watch RODEO, NFL, NCA, MLB, NHL, NBA, SOCCER, FIGHT, RUGBY, RACING, AWARD, COMIC & More!",
-  highlights: DEFAULT_PRICING_HIGHLIGHTS,
-  trustLine1: "Complete this purchase through our partner service - KLIKOMICS",
-  trustLine2: "No Rebill: One-time payment, no auto-renewal.",
-  trustLine3: "Instant Activation! Check Your Email Inbox For Stream Access Details.",
+  heading: "",
+  description: "",
+  orderButtonText: "",
+  highlights: [],
+  trustLine1: "",
+  trustLine2: "",
+  trustLine3: "",
+  showPerks: true,
+  perks: [],
+  showSteps: true,
+  stepsTitle: "",
+  steps: [],
+  showCompare: true,
+  compareTitle: "Compare Plans",
+  compareFeatureHeader: "",
+  compareColumns: DEFAULT_COMPARE_COLUMNS,
+  compareRows: DEFAULT_COMPARE_ROWS,
+  showFaq: true,
+  faqTitle: "",
+  faqs: [],
+  showCta: true,
+  ctaTitle: "",
+  ctaDescription: "",
+  ctaButtonText: "",
 };
-
-const DEFAULT_FEATURES_TEXT =
-  "Access to Live Games, Events & Comics\nDevices: •Smart Phone •TAB •Computer";
 
 const EMPTY_FORM = {
   id: "",
   label: "",
   name: "",
+  tagline: "",
   price: "",
   originalPrice: "",
   saveAmount: "",
   period: "30 days",
   durationDays: "30",
   deviceLimit: "1",
-  featuresText: DEFAULT_FEATURES_TEXT,
+  popular: false,
+  buttonText: "",
+  boldFeaturesText: "",
+  featuresText: "",
+  showBillingDropdown: true,
+  billingOptions: [],
   badge: "",
   affiliateProvider: "",
   offerId: "",
@@ -81,6 +104,7 @@ const PricingManagePage = () => {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
+  const [activeTab, setActiveTab] = useState("plans");
   const [affiliateDraft, setAffiliateDraft] = useState(null);
   const [contentDraft, setContentDraft] = useState(null);
   const [deletePlanTarget, setDeletePlanTarget] = useState(null);
@@ -97,23 +121,36 @@ const PricingManagePage = () => {
     ...(settings?.affiliateConfig || {}),
   };
   const affiliateForm = affiliateDraft || savedAffiliate;
+  const hasSavedCompareColumns = Array.isArray(settings?.pricingContent?.compareColumns);
   const savedContent = {
     ...EMPTY_PRICING_CONTENT,
     ...(settings?.pricingContent || {}),
-    highlights:
-      Array.isArray(settings?.pricingContent?.highlights) &&
-      settings.pricingContent.highlights.length > 0
-        ? settings.pricingContent.highlights
-        : DEFAULT_PRICING_HIGHLIGHTS,
+    highlights: Array.isArray(settings?.pricingContent?.highlights)
+      ? settings.pricingContent.highlights
+      : [],
+    perks: Array.isArray(settings?.pricingContent?.perks)
+      ? settings.pricingContent.perks
+      : [],
+    steps: Array.isArray(settings?.pricingContent?.steps)
+      ? settings.pricingContent.steps
+      : [],
+    compareTitle:
+      settings?.pricingContent?.compareTitle !== undefined
+        ? settings.pricingContent.compareTitle
+        : "Compare Plans",
+    compareColumns: hasSavedCompareColumns
+      ? settings.pricingContent.compareColumns
+      : DEFAULT_COMPARE_COLUMNS,
+    compareRows:
+      Array.isArray(settings?.pricingContent?.compareRows) &&
+      (settings.pricingContent.compareRows.length > 0 || hasSavedCompareColumns)
+        ? settings.pricingContent.compareRows
+        : DEFAULT_COMPARE_ROWS,
+    faqs: Array.isArray(settings?.pricingContent?.faqs)
+      ? settings.pricingContent.faqs
+      : [],
   };
   const contentForm = contentDraft || savedContent;
-  const highlightsValue =
-    typeof contentForm.highlightsText === "string"
-      ? contentForm.highlightsText
-      : (Array.isArray(contentForm.highlights)
-          ? contentForm.highlights
-          : DEFAULT_PRICING_HIGHLIGHTS
-        ).join("\n");
 
   const showNotice = (text, type = "success") => {
     setMessage({ type, text });
@@ -202,18 +239,101 @@ const PricingManagePage = () => {
 
   const handleSaveContent = (e) => {
     e.preventDefault();
-    const highlights = String(highlightsValue || "")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
     saveContentMutation.mutate({
-      heading: String(contentForm.heading || "").trim(),
-      description: String(contentForm.description || "").trim(),
-      highlights,
-      trustLine1: String(contentForm.trustLine1 || "").trim(),
-      trustLine2: String(contentForm.trustLine2 || "").trim(),
-      trustLine3: String(contentForm.trustLine3 || "").trim(),
+      heading: String(contentForm.heading ?? "").trim(),
+      description: String(contentForm.description ?? "").trim(),
+      orderButtonText: String(contentForm.orderButtonText ?? "").trim(),
+      highlights: [],
+      trustLine1: "",
+      trustLine2: "",
+      trustLine3: "",
+      showPerks: Boolean(contentForm.showPerks),
+      perks: (Array.isArray(contentForm.perks) ? contentForm.perks : [])
+        .map((item) => ({
+          title: String(item?.title ?? "").trim(),
+          subtitle: String(item?.subtitle ?? "").trim(),
+        }))
+        .filter((item) => item.title || item.subtitle),
+      showSteps: Boolean(contentForm.showSteps),
+      stepsTitle: String(contentForm.stepsTitle ?? "").trim(),
+      steps: (Array.isArray(contentForm.steps) ? contentForm.steps : [])
+        .map((item) => ({
+          title: String(item?.title ?? "").trim(),
+          subtitle: String(item?.subtitle ?? "").trim(),
+        }))
+        .filter((item) => item.title || item.subtitle),
+      showCompare: Boolean(contentForm.showCompare),
+      compareTitle: String(contentForm.compareTitle ?? "").trim(),
+      compareFeatureHeader: String(contentForm.compareFeatureHeader ?? "").trim(),
+      ...(() => {
+        const rawCols = Array.isArray(contentForm.compareColumns)
+          ? contentForm.compareColumns
+          : [];
+        const keptColIndices = rawCols
+          .map((c, idx) => (String(c ?? "").trim() ? idx : -1))
+          .filter((idx) => idx >= 0);
+        return {
+          compareColumns: keptColIndices.map((idx) => String(rawCols[idx]).trim()),
+          compareRows: (Array.isArray(contentForm.compareRows) ? contentForm.compareRows : [])
+            .map((row) => ({
+              feature: String(row?.feature ?? "").trim(),
+              values: keptColIndices.map((idx) => String(row?.values?.[idx] ?? "").trim()),
+            }))
+            .filter((row) => row.feature || row.values.some(Boolean)),
+        };
+      })(),
+      showFaq: Boolean(contentForm.showFaq),
+      faqTitle: String(contentForm.faqTitle ?? "").trim(),
+      faqs: (Array.isArray(contentForm.faqs) ? contentForm.faqs : [])
+        .map((item) => ({
+          q: String(item?.q ?? "").trim(),
+          a: String(item?.a ?? "").trim(),
+        }))
+        .filter((item) => item.q || item.a),
+      showCta: Boolean(contentForm.showCta),
+      ctaTitle: String(contentForm.ctaTitle ?? "").trim(),
+      ctaDescription: String(contentForm.ctaDescription ?? "").trim(),
+      ctaButtonText: String(contentForm.ctaButtonText ?? "").trim(),
     });
+  };
+
+  const handleListItemChange = (listKey, idx, field, value) => {
+    setContentDraft((prev) => {
+      const base = prev || savedContent;
+      const list = Array.isArray(base[listKey]) ? [...base[listKey]] : [];
+      list[idx] = { ...(list[idx] || {}), [field]: value };
+      return { ...base, [listKey]: list };
+    });
+  };
+
+  const handleAddListItem = (listKey, emptyItem) => {
+    setContentDraft((prev) => {
+      const base = prev || savedContent;
+      const list = Array.isArray(base[listKey]) ? [...base[listKey]] : [];
+      list.push(emptyItem);
+      return { ...base, [listKey]: list };
+    });
+  };
+
+  const handleRemoveListItem = (listKey, idx) => {
+    setContentDraft((prev) => {
+      const base = prev || savedContent;
+      const list = Array.isArray(base[listKey]) ? [...base[listKey]] : [];
+      list.splice(idx, 1);
+      return { ...base, [listKey]: list };
+    });
+  };
+
+  const handleMovePlan = (idx, direction) => {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= plans.length) return;
+    const reordered = plans.map((p) => {
+      const { monthlyNote: _m, badgeColor: _b, ...cleanPlan } = p || {};
+      return cleanPlan;
+    });
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    savePlansMutation.mutate(reordered);
   };
 
   const handleAffiliateChange = (field, value) => {
@@ -258,13 +378,32 @@ const PricingManagePage = () => {
       id,
       label: form.label.trim(),
       name: form.name.trim() || `${form.label.trim()} Pass`,
+      tagline: form.tagline.trim(),
       price: Number(form.price) || 0,
       originalPrice: form.originalPrice ? Number(form.originalPrice) : null,
       saveAmount: form.saveAmount ? Number(form.saveAmount) : null,
       period: form.period.trim() || `${form.durationDays || 30} days`,
       durationDays: Number(form.durationDays) || 30,
       deviceLimit: Math.max(1, Number(form.deviceLimit) || 1),
+      popular: Boolean(form.popular),
+      buttonText: form.buttonText.trim(),
+      boldFeatures: String(form.boldFeaturesText || "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean),
       badge: form.badge.trim() || null,
+      showBillingDropdown: form.showBillingDropdown !== false,
+      billingOptions: (Array.isArray(form.billingOptions) ? form.billingOptions : [])
+        .filter(
+          (o) =>
+            String(o?.months ?? "").trim() !== "" &&
+            String(o?.price ?? "").trim() !== ""
+        )
+        .map((o) => ({
+          months: Math.max(1, Number(o.months)),
+          price: Number(o.price),
+        }))
+        .filter((o) => Number.isFinite(o.months) && o.months > 0 && Number.isFinite(o.price) && o.price >= 0),
       affiliateProvider: form.affiliateProvider || "",
       offerId: form.offerId.trim(),
       affiliatePid: form.affiliatePid.trim(),
@@ -298,17 +437,25 @@ const PricingManagePage = () => {
       id: p.id,
       label: p.label || p.name,
       name: p.name,
+      tagline: p.tagline || "",
       price: String(p.price ?? ""),
       originalPrice: p.originalPrice ? String(p.originalPrice) : "",
       saveAmount: p.saveAmount ? String(p.saveAmount) : "",
       period: p.period || "30 days",
       durationDays: String(p.durationDays ?? 30),
       deviceLimit: String(p.deviceLimit ?? 1),
-      featuresText:
-        Array.isArray(p.features) && p.features.length > 0
-          ? p.features.join("\n")
-          : DEFAULT_FEATURES_TEXT,
+      popular: Boolean(p.popular),
+      buttonText: p.buttonText || "",
+      boldFeaturesText: Array.isArray(p.boldFeatures) ? p.boldFeatures.join("\n") : "",
+      featuresText: Array.isArray(p.features) ? p.features.join("\n") : "",
       badge: p.badge || "",
+      showBillingDropdown: p.showBillingDropdown !== false,
+      billingOptions: Array.isArray(p.billingOptions)
+        ? p.billingOptions.map((o) => ({
+            months: String(o?.months ?? ""),
+            price: String(o?.price ?? ""),
+          }))
+        : [],
       affiliateProvider: p.affiliateProvider || "",
       offerId: p.offerId || "",
       affiliatePid: p.affiliatePid || "",
@@ -359,16 +506,66 @@ const PricingManagePage = () => {
     : "https://vipstream247-production.up.railway.app/api";
   const webhookUrl = `${backendApiBase.replace(/\/$/, "")}/payment/offer-webhook`;
 
+  const editingHasAffiliateOverride = Boolean(
+    editingId &&
+      (() => {
+        const current = plans.find((x) => x.id === editingId);
+        return (
+          current &&
+          (current.affiliateProvider ||
+            current.offerId ||
+            current.affiliatePid ||
+            current.affiliateBase ||
+            current.affiliateM)
+        );
+      })()
+  );
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-          Pricing Plans &amp; Affiliate Checkout
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Configure global affiliate checkout settings and create/edit plans with optional Offer
-          IDs and custom base URLs.
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+            Pricing Plans &amp; Page Manager
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Manage plans, customize every Pricing page section, and configure affiliate checkout &amp; webhook.
+          </p>
+        </div>
+        <a
+          href="/price"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors shrink-0"
+        >
+          View Live Page
+          <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+
+      {/* Tab Switcher */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
+        {[
+          { id: "plans", label: `Pricing Plans (${plans.length})` },
+          { id: "content", label: "Page Content & Sections" },
+          { id: "affiliate", label: "Affiliate & Webhook" },
+        ].map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`rounded-full px-4 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                isActive
+                  ? "bg-[var(--accent)] text-slate-950 shadow-sm"
+                  : "border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]/60"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {message.text && (
@@ -384,6 +581,7 @@ const PricingManagePage = () => {
       )}
 
       {/* Global Affiliate Checkout Config */}
+      {activeTab === "affiliate" && (
       <form
         onSubmit={handleSaveAffiliate}
         className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4"
@@ -583,19 +781,21 @@ const PricingManagePage = () => {
           )}
         </div>
       </form>
+      )}
 
-      {/* Pricing Card Content (Dynamic Copy) */}
+      {/* Pricing Page Content & Sections */}
+      {activeTab === "content" && (
       <form
         onSubmit={handleSaveContent}
-        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4 text-xs"
+        className="space-y-4 text-xs"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-5 py-4">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Pricing Card Content
+              Pricing Page Content &amp; Sections
             </h2>
             <p className="text-[11px] text-slate-400">
-              Edit the heading, subtitle, and trust lines displayed on the pricing card across the site.
+              Expand any section below to edit text, items, or toggle visibility, then click Save All Content.
             </p>
           </div>
           <button
@@ -603,71 +803,509 @@ const PricingManagePage = () => {
             disabled={saveContentMutation.isPending}
             className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-5 py-2 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
           >
-            {saveContentMutation.isPending ? "Saving..." : "Save Content"}
+            {saveContentMutation.isPending ? "Saving..." : "Save All Content"}
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Banner & Defaults */}
+        <details
+          open
+          className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4"
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold text-sm text-slate-900 dark:text-white">
+            <span>Banner &amp; Order Button</span>
+            <span className="rounded-full bg-[var(--accent)]/15 px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+              Always Visible
+            </span>
+          </summary>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-white/10">
           <div>
-            <label className="block text-slate-500 mb-1">Heading</label>
+            <label className="block text-slate-500 mb-1">Banner Heading</label>
             <input
-              value={contentForm.heading || ""}
+              value={contentForm.heading ?? ""}
               onChange={(e) => handleContentChange("heading", e.target.value)}
-              placeholder="Select plan"
+              placeholder="Choose Your Plan"
               className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-slate-500 mb-1">Description / Subtitle</label>
+            <label className="block text-slate-500 mb-1">Banner Subtitle</label>
             <input
-              value={contentForm.description || ""}
+              value={contentForm.description ?? ""}
               onChange={(e) => handleContentChange("description", e.target.value)}
-              placeholder="Watch RODEO, NFL, NCA..."
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-slate-500 mb-1">
-              Included Highlights (one per line)
-            </label>
-            <textarea
-              rows={6}
-              value={highlightsValue}
-              onChange={(e) => handleContentChange("highlightsText", e.target.value)}
-              placeholder={DEFAULT_PRICING_HIGHLIGHTS.join("\n")}
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-slate-500 mb-1">Trust Line 1 (Highlighted Green)</label>
-            <input
-              value={contentForm.trustLine1 || ""}
-              onChange={(e) => handleContentChange("trustLine1", e.target.value)}
-              placeholder="Complete this purchase through our partner service - KLIKOMICS"
+              placeholder="Live sports, TV channels and more"
               className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-slate-500 mb-1">Trust Line 2</label>
+            <label className="block text-slate-500 mb-1">Default Order Button Text</label>
             <input
-              value={contentForm.trustLine2 || ""}
-              onChange={(e) => handleContentChange("trustLine2", e.target.value)}
-              placeholder="No Rebill: One-time payment, no auto-renewal."
+              value={contentForm.orderButtonText ?? ""}
+              onChange={(e) => handleContentChange("orderButtonText", e.target.value)}
+              placeholder="Order Now"
               className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
-          <div>
-            <label className="block text-slate-500 mb-1">Trust Line 3</label>
-            <input
-              value={contentForm.trustLine3 || ""}
-              onChange={(e) => handleContentChange("trustLine3", e.target.value)}
-              placeholder="Instant Activation! Check Your Email Inbox For Stream Access Details."
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
-            />
           </div>
-        </div>
-      </form>
+        </details>
 
+        {/* Perks Strip */}
+        <details className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold text-sm text-slate-900 dark:text-white">
+            <span>Perks Strip</span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                contentForm.showPerks !== false
+                  ? "bg-[var(--accent)]/15 text-[var(--accent)]"
+                  : "bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              {contentForm.showPerks !== false
+                ? `Visible · ${(contentForm.perks || []).length} items`
+                : "Hidden"}
+            </span>
+          </summary>
+          <div className="border-t border-slate-200 dark:border-white/10 pt-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 font-bold text-slate-900 dark:text-white cursor-pointer">
+              <input
+                type="checkbox"
+                checked={contentForm.showPerks !== false}
+                onChange={(e) => handleContentChange("showPerks", e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              Show Perks Strip ({(contentForm.perks || []).length})
+            </label>
+            <button
+              type="button"
+              onClick={() => handleAddListItem("perks", { title: "", subtitle: "" })}
+              className="rounded-full border border-[var(--accent)]/40 px-3 py-1 text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/10 cursor-pointer"
+            >
+              + Add Perk
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {(contentForm.perks || []).map((perk, idx) => (
+              <div
+                key={idx}
+                className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] p-2.5"
+              >
+                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+                  <input
+                    value={perk.title || ""}
+                    onChange={(e) => handleListItemChange("perks", idx, "title", e.target.value)}
+                    placeholder="Title (e.g. Instant Activation)"
+                    className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e121a] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  <input
+                    value={perk.subtitle || ""}
+                    onChange={(e) => handleListItemChange("perks", idx, "subtitle", e.target.value)}
+                    placeholder="Subtitle"
+                    className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e121a] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveListItem("perks", idx)}
+                  className="text-[11px] font-semibold text-red-400 hover:underline shrink-0 cursor-pointer"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+          </div>
+        </details>
+
+        {/* How It Works */}
+        <details className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold text-sm text-slate-900 dark:text-white">
+            <span>How It Works</span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                contentForm.showSteps !== false
+                  ? "bg-[var(--accent)]/15 text-[var(--accent)]"
+                  : "bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              {contentForm.showSteps !== false
+                ? `Visible · ${(contentForm.steps || []).length} steps`
+                : "Hidden"}
+            </span>
+          </summary>
+          <div className="border-t border-slate-200 dark:border-white/10 pt-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 font-bold text-slate-900 dark:text-white cursor-pointer">
+              <input
+                type="checkbox"
+                checked={contentForm.showSteps !== false}
+                onChange={(e) => handleContentChange("showSteps", e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              Show How It Works ({(contentForm.steps || []).length})
+            </label>
+            <button
+              type="button"
+              onClick={() => handleAddListItem("steps", { title: "", subtitle: "" })}
+              className="rounded-full border border-[var(--accent)]/40 px-3 py-1 text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/10 cursor-pointer"
+            >
+              + Add Step
+            </button>
+          </div>
+          <input
+            value={contentForm.stepsTitle ?? ""}
+            onChange={(e) => handleContentChange("stepsTitle", e.target.value)}
+            placeholder="How It Works"
+            className="w-full sm:w-72 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+          />
+          <div className="space-y-2">
+            {(contentForm.steps || []).map((step, idx) => (
+              <div
+                key={idx}
+                className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] p-2.5"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[11px] font-bold text-slate-950">
+                  {idx + 1}
+                </span>
+                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+                  <input
+                    value={step.title || ""}
+                    onChange={(e) => handleListItemChange("steps", idx, "title", e.target.value)}
+                    placeholder="Step title"
+                    className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e121a] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  <input
+                    value={step.subtitle || ""}
+                    onChange={(e) => handleListItemChange("steps", idx, "subtitle", e.target.value)}
+                    placeholder="Step description"
+                    className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e121a] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveListItem("steps", idx)}
+                  className="text-[11px] font-semibold text-red-400 hover:underline shrink-0 cursor-pointer"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+          </div>
+        </details>
+
+        {/* Compare Table */}
+        <details className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold text-sm text-slate-900 dark:text-white">
+            <span>Compare Plans Table</span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                contentForm.showCompare !== false
+                  ? "bg-[var(--accent)]/15 text-[var(--accent)]"
+                  : "bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              {contentForm.showCompare !== false
+                ? `Visible · ${(contentForm.compareRows || []).length} rows`
+                : "Hidden"}
+            </span>
+          </summary>
+          <div className="border-t border-slate-200 dark:border-white/10 pt-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 font-bold text-slate-900 dark:text-white cursor-pointer">
+              <input
+                type="checkbox"
+                checked={contentForm.showCompare !== false}
+                onChange={(e) => handleContentChange("showCompare", e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              Show Compare Plans Table
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setContentDraft((prev) => {
+                    const base = prev || savedContent;
+                    const cols = [...(base.compareColumns || []), ""];
+                    const rows = (base.compareRows || []).map((r) => ({
+                      ...r,
+                      values: [...(r.values || []), ""],
+                    }));
+                    return { ...base, compareColumns: cols, compareRows: rows };
+                  })
+                }
+                className="rounded-full border border-slate-300 dark:border-white/20 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] cursor-pointer"
+              >
+                + Add Column
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleAddListItem("compareRows", {
+                    feature: "",
+                    values: (contentForm.compareColumns || []).map(() => ""),
+                  })
+                }
+                className="rounded-full border border-[var(--accent)]/40 px-3 py-1 text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/10 cursor-pointer"
+              >
+                + Add Row
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-500 mb-1">Section Title</label>
+              <input
+                value={contentForm.compareTitle ?? ""}
+                onChange={(e) => handleContentChange("compareTitle", e.target.value)}
+                placeholder="Compare Plans"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">
+                First Column Header (Optional)
+              </label>
+              <input
+                value={contentForm.compareFeatureHeader ?? ""}
+                onChange={(e) =>
+                  handleContentChange("compareFeatureHeader", e.target.value)
+                }
+                placeholder="Leave blank for no header"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-semibold text-slate-500">Column Headers</div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {(contentForm.compareColumns || []).map((col, cIdx) => (
+                <div key={cIdx} className="flex items-center gap-1.5">
+                  <input
+                    value={col}
+                    onChange={(e) =>
+                      setContentDraft((prev) => {
+                        const base = prev || savedContent;
+                        const cols = [...(base.compareColumns || [])];
+                        cols[cIdx] = e.target.value;
+                        return { ...base, compareColumns: cols };
+                      })
+                    }
+                    placeholder={`Column ${cIdx + 1}`}
+                    className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  {(contentForm.compareColumns || []).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setContentDraft((prev) => {
+                          const base = prev || savedContent;
+                          const cols = (base.compareColumns || []).filter((_, i) => i !== cIdx);
+                          const rows = (base.compareRows || []).map((r) => ({
+                            ...r,
+                            values: (r.values || []).filter((_, i) => i !== cIdx),
+                          }));
+                          return { ...base, compareColumns: cols, compareRows: rows };
+                        })
+                      }
+                      aria-label="Remove column"
+                      className="text-[11px] font-semibold text-red-400 hover:underline px-1 cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2.5">
+            <div className="text-[11px] font-semibold text-slate-500">Table Rows</div>
+            {(contentForm.compareRows || []).map((row, rIdx) => (
+              <div
+                key={rIdx}
+                className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] p-3 space-y-2"
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    value={row.feature || ""}
+                    onChange={(e) =>
+                      handleListItemChange("compareRows", rIdx, "feature", e.target.value)
+                    }
+                    placeholder="Feature name (e.g. Live TV channels)"
+                    className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e121a] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveListItem("compareRows", rIdx)}
+                    className="text-[11px] font-semibold text-red-400 hover:underline shrink-0 cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+                {(contentForm.compareColumns || []).length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {(contentForm.compareColumns || []).map((col, cIdx) => (
+                      <div key={cIdx}>
+                        <label className="block text-[10px] text-slate-400 mb-0.5 truncate">
+                          {col || `Column ${cIdx + 1}`}
+                        </label>
+                        <input
+                          value={row.values?.[cIdx] || ""}
+                          onChange={(e) => {
+                            const cols = contentForm.compareColumns || [];
+                            const nextVals = cols.map((_, idx) =>
+                              idx === cIdx ? e.target.value : row.values?.[idx] || ""
+                            );
+                            handleListItemChange("compareRows", rIdx, "values", nextVals);
+                          }}
+                          placeholder="e.g. ✓ / 500+ / —"
+                          className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e121a] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          </div>
+        </details>
+
+        {/* FAQ Section */}
+        <details className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold text-sm text-slate-900 dark:text-white">
+            <span>FAQ Accordion</span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                contentForm.showFaq !== false
+                  ? "bg-[var(--accent)]/15 text-[var(--accent)]"
+                  : "bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              {contentForm.showFaq !== false
+                ? `Visible · ${(contentForm.faqs || []).length} FAQs`
+                : "Hidden"}
+            </span>
+          </summary>
+          <div className="border-t border-slate-200 dark:border-white/10 pt-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 font-bold text-slate-900 dark:text-white cursor-pointer">
+              <input
+                type="checkbox"
+                checked={contentForm.showFaq !== false}
+                onChange={(e) => handleContentChange("showFaq", e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              Show FAQ Section ({(contentForm.faqs || []).length})
+            </label>
+            <button
+              type="button"
+              onClick={() => handleAddListItem("faqs", { q: "", a: "" })}
+              className="rounded-full border border-[var(--accent)]/40 px-3 py-1 text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/10 cursor-pointer"
+            >
+              + Add FAQ
+            </button>
+          </div>
+          <input
+            value={contentForm.faqTitle ?? ""}
+            onChange={(e) => handleContentChange("faqTitle", e.target.value)}
+            placeholder="Frequently Asked Questions"
+            className="w-full sm:w-72 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+          />
+          <div className="space-y-2">
+            {(contentForm.faqs || []).map((faq, idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] p-3 space-y-2"
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    value={faq.q || ""}
+                    onChange={(e) => handleListItemChange("faqs", idx, "q", e.target.value)}
+                    placeholder="Question"
+                    className="flex-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e121a] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveListItem("faqs", idx)}
+                    className="text-[11px] font-semibold text-red-400 hover:underline shrink-0 cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+                <textarea
+                  rows={2}
+                  value={faq.a || ""}
+                  onChange={(e) => handleListItemChange("faqs", idx, "a", e.target.value)}
+                  placeholder="Answer"
+                  className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e121a] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+            ))}
+          </div>
+          </div>
+        </details>
+
+        {/* Bottom CTA */}
+        <details className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold text-sm text-slate-900 dark:text-white">
+            <span>Bottom CTA Banner</span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                contentForm.showCta !== false
+                  ? "bg-[var(--accent)]/15 text-[var(--accent)]"
+                  : "bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              {contentForm.showCta !== false ? "Visible" : "Hidden"}
+            </span>
+          </summary>
+          <div className="border-t border-slate-200 dark:border-white/10 pt-3 space-y-3">
+          <label className="inline-flex items-center gap-2 font-bold text-slate-900 dark:text-white cursor-pointer">
+            <input
+              type="checkbox"
+              checked={contentForm.showCta !== false}
+              onChange={(e) => handleContentChange("showCta", e.target.checked)}
+              className="accent-[var(--accent)]"
+            />
+            Show Bottom CTA Banner
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-slate-500 mb-1">CTA Title</label>
+              <input
+                value={contentForm.ctaTitle ?? ""}
+                onChange={(e) => handleContentChange("ctaTitle", e.target.value)}
+                placeholder="Ready to start watching?"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">CTA Subtitle (Optional)</label>
+              <input
+                value={contentForm.ctaDescription ?? ""}
+                onChange={(e) => handleContentChange("ctaDescription", e.target.value)}
+                placeholder="Auto: Plans starting from $X.XX..."
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1">CTA Button Text</label>
+              <input
+                value={contentForm.ctaButtonText ?? ""}
+                onChange={(e) => handleContentChange("ctaButtonText", e.target.value)}
+                placeholder="View Plans"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+          </div>
+          </div>
+        </details>
+      </form>
+      )}
+
+      {activeTab === "plans" && (
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <form
           onSubmit={handleSubmit}
@@ -692,6 +1330,9 @@ const PricingManagePage = () => {
           </div>
 
           <div className="space-y-3 text-xs">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Plan Basics &amp; Pricing
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-slate-500 mb-1">Short Label *</label>
@@ -777,12 +1418,70 @@ const PricingManagePage = () => {
               </div>
             </div>
 
-            <div>
-              <label className="block text-slate-500 mb-1">Badge Text</label>
+            <div className="border-t border-slate-200 dark:border-white/10 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Card Display &amp; Features
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-500 mb-1">Card Subtitle (Tagline)</label>
+                <input
+                  value={form.tagline}
+                  onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+                  placeholder="e.g. For solo viewing"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">Billing Period Label</label>
+                <input
+                  value={form.period}
+                  onChange={(e) => setForm({ ...form, period: e.target.value })}
+                  placeholder="e.g. month / 30 days"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-500 mb-1">Badge Text</label>
+                <input
+                  value={form.badge}
+                  onChange={(e) => setForm({ ...form, badge: e.target.value })}
+                  placeholder="MOST POPULAR"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">Button Text (Optional)</label>
+                <input
+                  value={form.buttonText}
+                  onChange={(e) => setForm({ ...form, buttonText: e.target.value })}
+                  placeholder="Order Now"
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
-                value={form.badge}
-                onChange={(e) => setForm({ ...form, badge: e.target.value })}
-                placeholder="MOST POPULAR"
+                type="checkbox"
+                checked={Boolean(form.popular)}
+                onChange={(e) => setForm({ ...form, popular: e.target.checked })}
+                className="accent-[var(--accent)]"
+              />
+              Highlight as Featured / Most Popular
+            </label>
+
+            <div>
+              <label className="block text-slate-500 mb-1">
+                Highlighted Top Features (one per line, bold)
+              </label>
+              <textarea
+                rows={3}
+                value={form.boldFeaturesText}
+                onChange={(e) => setForm({ ...form, boldFeaturesText: e.target.value })}
+                placeholder={"HD Quality (720p/1080p)\nInstant Activation\n1 Device at a Time"}
                 className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
@@ -800,11 +1499,103 @@ const PricingManagePage = () => {
               />
             </div>
 
-            {/* Per-Plan Affiliate Overrides */}
-            <div className="border-t border-slate-200 dark:border-white/10 pt-3 space-y-3">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Affiliate Checkout (Per Plan)
+            {/* Billing Period Dropdown (Display Only) */}
+            <details className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#0b0f17]/40 p-3 space-y-3">
+              <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                <span>Billing Period Dropdown (Display)</span>
+                <span className="text-[10px] font-medium normal-case text-slate-400">
+                  {form.showBillingDropdown !== false ? "Shown" : "Hidden"}
+                </span>
+              </summary>
+              <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
+                <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.showBillingDropdown !== false}
+                    onChange={(e) =>
+                      setForm({ ...form, showBillingDropdown: e.target.checked })
+                    }
+                    className="accent-[var(--accent)]"
+                  />
+                  Show &ldquo;Choose billing period&rdquo; dropdown on card
+                </label>
+                <p className="text-[11px] text-slate-400">
+                  Display-only selector — Order Now always uses this plan&apos;s single checkout URL.
+                  Add rows (e.g. 1 month = 12.33, 2 months = 24.66) to show the dropdown on this card.
+                </p>
+                <div className="space-y-2">
+                  {(form.billingOptions || []).map((opt, idx) => (
+                    <div key={idx} className="grid grid-cols-[68px_minmax(0,1fr)_auto] items-center gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        value={opt.months}
+                        onChange={(e) => {
+                          const next = [...(form.billingOptions || [])];
+                          next[idx] = { ...next[idx], months: e.target.value };
+                          setForm({ ...form, billingOptions: next });
+                        }}
+                        placeholder="Months"
+                        className="w-full min-w-0 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                      />
+                      <input
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        value={opt.price}
+                        onChange={(e) => {
+                          const next = [...(form.billingOptions || [])];
+                          next[idx] = { ...next[idx], price: e.target.value };
+                          setForm({ ...form, billingOptions: next });
+                        }}
+                        placeholder="Price ($)"
+                        className="w-full min-w-0 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b26] px-2.5 py-1.5 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = [...(form.billingOptions || [])];
+                          next.splice(idx, 1);
+                          setForm({ ...form, billingOptions: next });
+                        }}
+                        className="text-[11px] font-semibold text-red-400 hover:underline shrink-0 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      billingOptions: [
+                        ...(form.billingOptions || []),
+                        { months: "", price: "" },
+                      ],
+                    })
+                  }
+                  className="rounded-full border border-[var(--accent)]/40 px-3 py-1 text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/10 cursor-pointer"
+                >
+                  + Add Period
+                </button>
               </div>
+            </details>
+
+            {/* Per-Plan Affiliate Overrides */}
+            <details
+              key={editingId || "new"}
+              open={editingHasAffiliateOverride}
+              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#0b0f17]/40 p-3 space-y-3"
+            >
+              <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                <span>Affiliate Overrides (Optional)</span>
+                <span className="text-[10px] font-medium normal-case text-slate-400">
+                  Uses global ({activeProvider}) if blank
+                </span>
+              </summary>
+              <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-white/10">
 
               <div>
                 <label className="block text-slate-500 mb-1">Provider Override</label>
@@ -876,7 +1667,8 @@ const PricingManagePage = () => {
                   </p>
                 )}
               </div>
-            </div>
+              </div>
+            </details>
           </div>
 
           <button
@@ -909,7 +1701,7 @@ const PricingManagePage = () => {
                     </div>
                   </div>
                 ))
-              : plans.map((p) => (
+              : plans.map((p, idx) => (
               <div
                 key={p.id}
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs"
@@ -922,9 +1714,9 @@ const PricingManagePage = () => {
                     <span className="font-extrabold text-[var(--accent)]">
                       ${Number(p.price).toFixed(2)}
                     </span>
-                    {p.badge && (
+                    {(p.badge || p.popular) && (
                       <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
-                        {p.badge}
+                        {p.badge || "FEATURED"}
                       </span>
                     )}
                     {p.offerId && (
@@ -945,7 +1737,27 @@ const PricingManagePage = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={idx === 0 || savePlansMutation.isPending}
+                    onClick={() => handleMovePlan(idx, -1)}
+                    aria-label="Move plan up"
+                    title="Move up"
+                    className="rounded-full border border-slate-200 dark:border-white/15 px-2 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-[var(--accent)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === plans.length - 1 || savePlansMutation.isPending}
+                    onClick={() => handleMovePlan(idx, 1)}
+                    aria-label="Move plan down"
+                    title="Move down"
+                    className="rounded-full border border-slate-200 dark:border-white/15 px-2 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-[var(--accent)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    ↓
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleEdit(p)}
@@ -966,8 +1778,10 @@ const PricingManagePage = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Auto-Subscription Webhook Endpoint Card */}
+      {activeTab === "affiliate" && (
       <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1008,6 +1822,7 @@ const PricingManagePage = () => {
           <code className="text-slate-300">server/.env</code>).
         </p>
       </div>
+      )}
       <ConfirmDeleteModal
         open={Boolean(deletePlanTarget)}
         title="Delete Pricing Plan"

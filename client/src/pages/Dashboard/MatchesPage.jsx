@@ -9,6 +9,7 @@ import {
   formatLocalGroupHeader,
   isMatchFinished,
   isMatchLive,
+  parseMatchTimestamp,
 } from "../../utils/matchTime";
 
 const SESSION_KEY = "centgo_admin_fetched_matches";
@@ -280,9 +281,9 @@ const MatchesPage = () => {
     queryFn: async () => (await axiosSecure.get("/admin/matches")).data,
   });
 
-  const { data: channelsData = { channels: [] } } = useQuery({
+  const { data: channelsData = [] } = useQuery({
     queryKey: ["admin-channels"],
-    queryFn: async () => (await axiosSecure.get("/admin/channels")).data,
+    queryFn: async () => (await axiosSecure.get("/admin/channels")).data?.channels || [],
     enabled: Boolean(editingMatch),
   });
 
@@ -426,42 +427,92 @@ const MatchesPage = () => {
     return Array.from(map.entries());
   }, [visibleFetchedEvents]);
 
+  const liveMatches = useMemo(() => {
+    const all = allDbMatchesData.matches || [];
+    return all
+      .filter((m) => isMatchLive(m, now, globalDurationHours))
+      .sort((a, b) => {
+        const aMissing =
+          a.isPublished &&
+          !(Array.isArray(a.sources) && a.sources.some((s) => s?.url))
+            ? 1
+            : 0;
+        const bMissing =
+          b.isPublished &&
+          !(Array.isArray(b.sources) && b.sources.some((s) => s?.url))
+            ? 1
+            : 0;
+        if (aMissing !== bMissing) return bMissing - aMissing;
+        const tsA = parseMatchTimestamp(a);
+        const tsB = parseMatchTimestamp(b);
+        if (Number.isFinite(tsA) && Number.isFinite(tsB)) return tsA - tsB;
+        return 0;
+      });
+  }, [allDbMatchesData.matches, now, globalDurationHours]);
+
   const platformStats = useMemo(() => {
     const all = allDbMatchesData.matches || [];
+    const liveNoServer = liveMatches.filter(
+      (m) =>
+        m.isPublished &&
+        !(Array.isArray(m.sources) && m.sources.some((s) => s?.url))
+    ).length;
     return {
+      live: liveMatches.length,
+      liveNoServer,
       total: all.length,
       published: all.filter((m) => m.isPublished).length,
       withServers: all.filter((m) => Array.isArray(m.sources) && m.sources.some((s) => s?.url))
         .length,
     };
-  }, [allDbMatchesData.matches]);
+  }, [allDbMatchesData.matches, liveMatches]);
 
   const isFetchingApi = fetchApiMutation.isPending;
   const selectableEvents = visibleFetchedEvents.filter((e) => !e.inDb);
   const platformMatches = useMemo(() => {
     const raw = dbMatchesData.matches || [];
     const byStatus =
-      dbStatus === "ended"
+      dbStatus === "live"
+        ? raw.filter((m) => isMatchLive(m, now, globalDurationHours))
+        : dbStatus === "ended"
         ? raw.filter((m) => isMatchFinished(m, now, globalDurationHours))
         : dbStatus === "active"
         ? raw.filter((m) => !isMatchFinished(m, now, globalDurationHours))
         : raw;
 
     const q = dbQuery.trim().toLowerCase();
-    if (!q) return byStatus;
-    return byStatus.filter((m) =>
-      [
-        m.strEvent,
-        m.strHomeTeam,
-        m.strAwayTeam,
-        m.strLeague,
-        m.sport,
-        m.slug,
-        m.dateEvent,
-      ]
-        .filter(Boolean)
-        .some((val) => String(val).toLowerCase().includes(q))
-    );
+    const filtered = !q
+      ? byStatus
+      : byStatus.filter((m) =>
+          [
+            m.strEvent,
+            m.strHomeTeam,
+            m.strAwayTeam,
+            m.strLeague,
+            m.sport,
+            m.slug,
+            m.dateEvent,
+          ]
+            .filter(Boolean)
+            .some((val) => String(val).toLowerCase().includes(q))
+        );
+
+    return [...filtered].sort((a, b) => {
+      const rank = (m) => {
+        if (isMatchLive(m, now, globalDurationHours)) {
+          const hasServer = Array.isArray(m.sources) && m.sources.some((s) => s?.url);
+          return m.isPublished && !hasServer ? 0 : 1;
+        }
+        return isMatchFinished(m, now, globalDurationHours) ? 3 : 2;
+      };
+      const rA = rank(a);
+      const rB = rank(b);
+      if (rA !== rB) return rA - rB;
+      const tsA = parseMatchTimestamp(a);
+      const tsB = parseMatchTimestamp(b);
+      if (Number.isFinite(tsA) && Number.isFinite(tsB)) return tsA - tsB;
+      return 0;
+    });
   }, [dbMatchesData.matches, dbStatus, dbQuery, now, globalDurationHours]);
 
   const totalDbPages = Math.max(1, Math.ceil(platformMatches.length / STORED_PAGE_SIZE));
@@ -611,7 +662,32 @@ const MatchesPage = () => {
       </div>
 
       {/* Summary Stats Strip */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setTab("platform");
+            setDbStatus("live");
+          }}
+          className="text-left rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-3 hover:border-[var(--accent)]/60 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            {platformStats.live > 0 && (
+              <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
+            )}
+            <span>Live Now</span>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl font-extrabold text-[var(--accent)]">
+              {platformStats.live}
+            </span>
+            {platformStats.liveNoServer > 0 && (
+              <span className="text-[10px] font-bold text-amber-500">
+                {platformStats.liveNoServer} no server
+              </span>
+            )}
+          </div>
+        </button>
         <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] px-4 py-3">
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Total in Platform
@@ -635,6 +711,86 @@ const MatchesPage = () => {
           </div>
         </div>
       </div>
+
+      {/* Pinned Live Now — Fast Server Control */}
+      {liveMatches.length > 0 && (
+        <div className="rounded-2xl border border-[var(--accent)]/40 bg-white dark:bg-[var(--bg-surface)] overflow-hidden shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--accent)]/20 bg-[var(--accent)]/10 px-4 py-2.5">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+              <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
+              <span>Live Now — Fast Server Control ({liveMatches.length})</span>
+            </div>
+            <span className="text-[11px] text-slate-500 dark:text-slate-300">
+              Click Change Server to swap feeds instantly
+            </span>
+          </div>
+          <div className="divide-y divide-slate-200 dark:divide-white/[0.06] max-h-72 overflow-y-auto">
+            {liveMatches.map((m) => {
+              const validSources = Array.isArray(m.sources)
+                ? m.sources.filter((s) => s?.url)
+                : [];
+              return (
+                <div
+                  key={m._id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-2.5 text-xs"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <BadgeThumb src={m.strHomeTeamBadge} name={m.strHomeTeam} />
+                      <span className="font-bold text-slate-900 dark:text-white truncate">
+                        {m.strEvent}
+                      </span>
+                      {m.strAwayTeam && (
+                        <BadgeThumb src={m.strAwayTeamBadge} name={m.strAwayTeam} />
+                      )}
+                      {!m.isPublished && (
+                        <span className="shrink-0 rounded-full bg-slate-200 dark:bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                          Hidden
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                      <span>{m.strLeague}</span>
+                      <span>·</span>
+                      {validSources.length > 0 ? (
+                        validSources.map((s, idx) => (
+                          <span
+                            key={idx}
+                            className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)]"
+                          >
+                            {s.label || `Server ${idx + 1}`}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="rounded-full border border-amber-500/40 bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300">
+                          ⚠ No Server
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openServersModal(m)}
+                      className="rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-3.5 py-1 text-[11px] font-bold text-slate-950 cursor-pointer transition-colors"
+                    >
+                      Change Server
+                    </button>
+                    <Link
+                      to={`/match/${m.slug}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-full border border-slate-200 dark:border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors"
+                    >
+                      Watch ↗
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {feedback.text && (
         <div
@@ -959,6 +1115,7 @@ const MatchesPage = () => {
               className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b26] px-3 py-2 text-slate-900 dark:text-white focus:border-[var(--accent)] focus:outline-none"
             >
               <option value="all">All Statuses</option>
+              <option value="live">Live Now Only</option>
               <option value="active">Active / Upcoming Only</option>
               <option value="ended">Ended Games Only</option>
               <option value="published">Published Only</option>
@@ -1454,7 +1611,7 @@ const MatchesPage = () => {
                     ? ""
                     : rawLabel
                 ).toLowerCase();
-                const allCh = channelsData.channels || [];
+                const allCh = Array.isArray(channelsData) ? channelsData : channelsData?.channels || [];
                 const matchedChannels = q
                   ? allCh.filter((ch) =>
                       `${ch.name || ""} ${ch.category || ""}`.toLowerCase().includes(q)

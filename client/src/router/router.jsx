@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import { createBrowserRouter } from "react-router";
 import MainLayout from "../layout/MainLayout";
+import RouteErrorBoundary from "../components/RouteErrorBoundary/RouteErrorBoundary";
 
 const Home = lazy(() => import("../pages/Home/Home"));
 const CategoryPage = lazy(() => import("../pages/Category/CategoryPage"));
@@ -38,6 +39,7 @@ const router = createBrowserRouter([
   {
     path: "/",
     element: <MainLayout />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: withSuspense(<Home />) },
       { path: "cate/:sport", element: withSuspense(<CategoryPage />) },
@@ -62,6 +64,7 @@ const router = createBrowserRouter([
   {
     path: "/dashboard",
     element: withSuspense(<DashboardLayout />),
+    errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: withSuspense(<OverviewPage />) },
       { path: "matches", element: withSuspense(<MatchesPage />) },

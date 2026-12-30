@@ -11,7 +11,7 @@ const AuthPage = ({ mode = "login" }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rawNext = searchParams.get("next") || "";
-  const nextPath = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/cate/soccer";
+  const nextPath = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
   const axiosPublic = useAxiosPublic();
   const { loginSuccess } = useApp();
   const { brand } = useSiteSettings();

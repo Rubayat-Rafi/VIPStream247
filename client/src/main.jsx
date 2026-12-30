@@ -23,10 +23,13 @@ const queryClient = new QueryClient({
   },
 });
 
+import IntroOverlay from "./components/IntroOverlay/IntroOverlay";
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AppProvider>
+        <IntroOverlay />
         <RouterProvider router={router} />
       </AppProvider>
     </QueryClientProvider>

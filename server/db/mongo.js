@@ -2,6 +2,7 @@ const { MongoClient } = require("mongodb");
 const crypto = require("crypto");
 const { setDynamicOrigins } = require("../utils/origins");
 const { setSportsApiConfig } = require("../services/sportsdb");
+const { normalizePricingContent } = require("../utils/pricingContent");
 
 const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017";
 const DB_NAME = process.env.MONGO_DB || "centgo_iptv";
@@ -67,23 +68,7 @@ async function seedInitialData(database) {
     apiKey: envSportsKey,
     baseUrl: "https://www.thesportsdb.com/api/v1/json",
   };
-  const defaultPricingHighlights = [
-    "Monthly Premium Pass: 24/7 Free Customer Support",
-    "Instant Account Activation",
-    "Access to Over 50+ Sports Channels in One Place",
-    "Pay-Per-View (PPV) Events",
-    "No Geo-restriction",
-    "Easy Access",
-  ];
-  const defaultPricingContent = {
-    heading: "Select plan",
-    description:
-      "Watch RODEO, NFL, NCA, MLB, NHL, NBA, SOCCER, FIGHT, RUGBY, RACING, AWARD, COMIC & More!",
-    highlights: defaultPricingHighlights,
-    trustLine1: "Complete this purchase through our partner service - KLIKOMICS",
-    trustLine2: "No Rebill: One-time payment, no auto-renewal.",
-    trustLine3: "Instant Activation! Check Your Email Inbox For Stream Access Details.",
-  };
+  const defaultPricingContent = normalizePricingContent({});
   if (!existingSettings) {
     await settingsCol.insertOne({
       _id: "default",
@@ -133,7 +118,7 @@ async function seedInitialData(database) {
     if (!existingSettings.pricingContent) {
       patch.pricingContent = defaultPricingContent;
     } else if (!Array.isArray(existingSettings.pricingContent.highlights)) {
-      patch["pricingContent.highlights"] = defaultPricingHighlights;
+      patch["pricingContent.highlights"] = [];
     }
     if (!existingSettings.themeColors) {
       patch.themeColors = defaultThemeColors;

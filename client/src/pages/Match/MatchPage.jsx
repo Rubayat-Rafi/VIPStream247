@@ -265,10 +265,10 @@ const MatchPage = () => {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <h1 className="text-base sm:text-xl font-bold text-slate-900 dark:text-white truncate">
+                      <h1 className="text-sm sm:text-base font-bold leading-snug text-slate-900 dark:text-white">
                         {displayTitle}
                       </h1>
-                      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                         <span>{formatLocalMatchDate(event)}</span>
                         {isGameOver ? (
                           <span className="inline-flex items-center rounded-full bg-slate-200 dark:bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">
@@ -284,15 +284,15 @@ const MatchPage = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 sm:border-l sm:border-slate-200 sm:dark:border-white/10 sm:pl-4 shrink-0">
+                  <div className="flex items-center gap-2 sm:border-l sm:border-slate-200 sm:dark:border-white/10 sm:pl-3.5 sm:max-w-[220px] shrink-0">
                     {event.strLeagueBadge && (
                       <img
                         src={event.strLeagueBadge}
                         alt={event.strLeague}
-                        className="h-5 w-5 object-contain"
+                        className="h-4 w-4 shrink-0 object-contain"
                       />
                     )}
-                    <span className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
+                    <span className="text-[11px] sm:text-xs font-medium leading-snug text-slate-700 dark:text-slate-200">
                       {event.strLeague}
                     </span>
                   </div>
