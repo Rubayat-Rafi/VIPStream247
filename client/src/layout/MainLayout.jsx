@@ -53,7 +53,11 @@ function AppShellSkeleton() {
 const MainLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  usePresenceHeartbeat({ enabled: !location.pathname.startsWith("/match/") });
+  usePresenceHeartbeat({
+    enabled:
+      !location.pathname.startsWith("/match/") &&
+      !location.pathname.startsWith("/channels"),
+  });
 
   const { settings: siteSettings, hasLoadedSettings, isLoading } = useSiteSettings();
   const affiliateConfig = siteSettings?.affiliateConfig;
@@ -101,7 +105,10 @@ const MainLayout = () => {
     }
   }, [location.pathname, location.search, location.hash, affiliateConfig, navigate]);
 
-  if (!hasLoadedSettings && isLoading) {
+  const isPlayerRoute =
+    location.pathname.startsWith("/match/") ||
+    location.pathname.startsWith("/channels");
+  if (!hasLoadedSettings && isLoading && !isPlayerRoute) {
     return <AppShellSkeleton />;
   }
 

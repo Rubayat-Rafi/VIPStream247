@@ -33,9 +33,9 @@ export function useSiteSettings() {
     },
     initialData: () => readCachedSettings(),
     initialDataUpdatedAt: 0,
-    staleTime: 15 * 1000,
-    refetchInterval: 30 * 1000,
-    refetchOnWindowFocus: true,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const hasLoadedSettings = Boolean(data);

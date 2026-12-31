@@ -1,22 +1,29 @@
 const { ObjectId } = require("mongodb");
 const { getDb } = require("../db/mongo");
 const cache = require("../utils/cache");
-const { pingPresence } = require("../services/presenceService");
+const { pingPresence, leavePresence } = require("../services/presenceService");
 const { normalizePricingContent } = require("../utils/pricingContent");
 
 const SITE_SETTINGS_TTL_MS = 5 * 60 * 1000;
 
 async function presencePing(req, res) {
   cache.setPrivateNoStore(res);
-  const { visitorId, path, matchSlug, matchTitle, isWatching } = req.body || {};
+  const { visitorId, clientId, path, matchSlug, matchTitle, isWatching } = req.body || {};
   await pingPresence(getDb(), {
     visitorId,
+    clientId,
     user: req.user || null,
     path,
     matchSlug,
     matchTitle,
     isWatching,
   });
+  return res.json({ ok: true });
+}
+
+async function presenceLeave(req, res) {
+  cache.setPrivateNoStore(res);
+  await leavePresence(getDb(), req.body?.visitorId);
   return res.json({ ok: true });
 }
 
@@ -245,6 +252,7 @@ module.exports = {
   health,
   siteSettings,
   presencePing,
+  presenceLeave,
   listPublicChannels,
   getPublicChannelDetail,
   submitContact,

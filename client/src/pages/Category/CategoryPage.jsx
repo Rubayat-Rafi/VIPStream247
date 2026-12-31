@@ -104,7 +104,7 @@ const CategoryPage = () => {
   }, []);
 
   const dateTabs = useMemo(() => buildDateTabs(), []);
-  const tzOffset = useMemo(() => new Date().getTimezoneOffset(), []);
+  const [tzOffset] = useState(() => new Date().getTimezoneOffset());
 
   const { data: sports = [] } = useQuery({
     queryKey: ["sports"],

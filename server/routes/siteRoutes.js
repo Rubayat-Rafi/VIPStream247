@@ -28,6 +28,7 @@ router.get("/site-settings", publicLimiter, siteController.siteSettings);
 router.get("/channels", publicLimiter, siteController.listPublicChannels);
 router.get("/channels/:id", publicLimiter, optionalAuth, siteController.getPublicChannelDetail);
 router.post("/presence/ping", presenceLimiter, optionalAuth, siteController.presencePing);
+router.post("/presence/leave", presenceLimiter, siteController.presenceLeave);
 router.post("/contact", contactLimiter, siteController.submitContact);
 
 module.exports = router;

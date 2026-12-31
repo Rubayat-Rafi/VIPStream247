@@ -28,7 +28,10 @@ function formatTimeAgo(dateVal, nowMs) {
 }
 
 function SignupsChart({ data = [] }) {
-  const maxVal = Math.max(1, ...data.map((d) => d.signups));
+  const maxVal = Math.max(
+    1,
+    ...data.map((d) => Math.max(d.signups || 0, d.subscribed || 0))
+  );
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -55,7 +58,11 @@ function SignupsChart({ data = [] }) {
           return (
             <div key={day.date} className="flex flex-col items-center gap-1.5 h-full">
               <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 h-4">
-                {day.signups > 0 ? day.signups : ""}
+                {day.signups > 0 || day.subscribed > 0
+                  ? day.subscribed > 0
+                    ? `${day.signups}/${day.subscribed}`
+                    : day.signups
+                  : ""}
               </div>
               <div className="flex items-end justify-center gap-1 w-full flex-1">
                 <div
@@ -80,7 +87,7 @@ function SignupsChart({ data = [] }) {
   );
 }
 
-function BreakdownCard({ breakdown, matchesBySport }) {
+function BreakdownCard({ breakdown }) {
   const total = Math.max(1, breakdown.total || 0);
   const segments = [
     { label: "Active Pass", count: breakdown.active || 0, color: "var(--accent)", dot: "bg-[var(--accent)]" },
@@ -98,15 +105,13 @@ function BreakdownCard({ breakdown, matchesBySport }) {
     return acc;
   }, []);
 
-  const maxSportCount = Math.max(1, ...matchesBySport.map((m) => m.count));
-
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-5">
       <div>
         <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-          Users &amp; Content Breakdown
+          Users Breakdown
         </h2>
-        <p className="text-[11px] text-slate-400">Subscription status &amp; top sports</p>
+        <p className="text-[11px] text-slate-400">Subscription status</p>
       </div>
 
       <div className="flex flex-col sm:flex-row items-center gap-5">
@@ -163,30 +168,56 @@ function BreakdownCard({ breakdown, matchesBySport }) {
           })}
         </div>
       </div>
+    </div>
+  );
+}
 
-      {matchesBySport.length > 0 && (
-        <div className="border-t border-slate-200 dark:border-white/[0.06] pt-3 space-y-2">
-          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+function PublishedMatchesCard({ matchesBySport = [], matchesSummary = {}, className = "" }) {
+  const maxSportCount = Math.max(1, ...matchesBySport.map((m) => m.count));
+
+  return (
+    <div
+      className={`rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 space-y-4 ${className}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
             Published Matches by Sport
-          </div>
-          <div className="space-y-1.5">
-            {matchesBySport.map((item) => (
-              <div key={item.sport} className="flex items-center gap-2 text-[11px]">
-                <span className="w-28 truncate capitalize text-slate-600 dark:text-slate-300">
-                  {item.sport.replace(/-/g, " ")}
-                </span>
-                <div className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-                  <div
-                    style={{ width: `${Math.max(8, Math.round((item.count / maxSportCount) * 100))}%` }}
-                    className="h-full rounded-full bg-[var(--accent)]"
-                  />
-                </div>
-                <span className="w-6 text-right font-bold text-slate-900 dark:text-white">
-                  {item.count}
-                </span>
+          </h2>
+          <p className="text-[11px] text-slate-400">
+            {matchesSummary.published || 0} published · {matchesSummary.withServers || 0} with servers
+          </p>
+        </div>
+        <Link
+          to="/dashboard/matches"
+          className="text-[11px] font-semibold text-[var(--accent)] hover:underline shrink-0"
+        >
+          Manage →
+        </Link>
+      </div>
+
+      {matchesBySport.length === 0 ? (
+        <div className="py-8 text-center text-xs text-slate-400">
+          No published matches yet.
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {matchesBySport.map((item) => (
+            <div key={item.sport} className="flex items-center gap-2.5 text-xs">
+              <span className="w-28 truncate capitalize text-slate-600 dark:text-slate-300">
+                {item.sport.replace(/-/g, " ")}
+              </span>
+              <div className="flex-1 h-2.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                <div
+                  style={{ width: `${Math.max(8, Math.round((item.count / maxSportCount) * 100))}%` }}
+                  className="h-full rounded-full bg-[var(--accent)]"
+                />
               </div>
-            ))}
-          </div>
+              <span className="w-7 text-right font-bold text-slate-900 dark:text-white tabular-nums">
+                {item.count}
+              </span>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -206,10 +237,14 @@ const OverviewPage = () => {
     return () => clearInterval(id);
   }, []);
 
-  const { data: liveOverview, isLoading: isLoadingOverview } = useQuery({
+  const {
+    data: liveOverview,
+    isLoading: isLoadingOverview,
+    dataUpdatedAt: overviewUpdatedAt,
+  } = useQuery({
     queryKey: ["admin-live-overview"],
     queryFn: async () => (await axiosSecure.get("/admin/live-overview")).data,
-    refetchInterval: 15000,
+    refetchInterval: 10000,
     refetchIntervalInBackground: false,
   });
 
@@ -224,8 +259,12 @@ const OverviewPage = () => {
     onlineCount: 0,
     watchingCount: 0,
     subscribedOnlineCount: 0,
+    serverTime: 0,
     visitors: [],
   };
+  const clockOffsetMs =
+    presence.serverTime && overviewUpdatedAt ? presence.serverTime - overviewUpdatedAt : 0;
+  const serverNowMs = now + clockOffsetMs;
   const analytics = liveOverview?.analytics || {
     dailySignups: [],
     revenueTotal: 0,
@@ -315,7 +354,7 @@ const OverviewPage = () => {
           to="/dashboard/users"
           className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-surface)] p-5 hover:border-[var(--accent)]/60 transition-colors"
         >
-          <div className="text-xs font-medium text-slate-400">New Users</div>
+          <div className="text-xs font-medium text-slate-400">Total Users</div>
           <div className="mt-2 text-3xl font-extrabold text-slate-900 dark:text-white">
             {Number(analytics.userBreakdown.total || 0).toLocaleString("en-US")}
           </div>
@@ -375,11 +414,13 @@ const OverviewPage = () => {
       )}
 
       {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         <SignupsChart data={analytics.dailySignups} />
-        <BreakdownCard
-          breakdown={analytics.userBreakdown}
+        <BreakdownCard breakdown={analytics.userBreakdown} />
+        <PublishedMatchesCard
           matchesBySport={analytics.matchesBySport}
+          matchesSummary={analytics.matchesSummary}
+          className="md:col-span-2 xl:col-span-1"
         />
       </div>
 
@@ -452,7 +493,11 @@ const OverviewPage = () => {
                       {v.email && (
                         <span className="text-[11px] text-slate-400 truncate">({v.email})</span>
                       )}
-                      {v.hasPass ? (
+                      {v.role === "admin" ? (
+                        <span className="rounded-full bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-400">
+                          Admin
+                        </span>
+                      ) : v.hasPass ? (
                         <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
                           Subscribed
                         </span>
@@ -477,7 +522,7 @@ const OverviewPage = () => {
                     </div>
                   </div>
                   <div className="text-[11px] text-slate-400 shrink-0 pl-4 sm:pl-0">
-                    Active {formatTimeAgo(v.lastSeen, now)}
+                    Active {formatTimeAgo(v.lastSeen, serverNowMs)}
                   </div>
                 </div>
               ))}
@@ -527,7 +572,7 @@ const OverviewPage = () => {
                         {meta.label}
                       </span>
                       <span className="text-[10px] text-slate-400">
-                        {formatTimeAgo(n.createdAt, now)}
+                        {formatTimeAgo(n.createdAt, serverNowMs)}
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">

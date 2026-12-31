@@ -5,6 +5,7 @@ import Container from "../../components/container/Container";
 import { useApp } from "../../context/AppContext";
 import { useAxiosPublic } from "../../hooks/useAxiosPublic";
 import { useAxiosSecure } from "../../hooks/useAxiosSecure";
+import { usePresenceHeartbeat } from "../../hooks/usePresenceHeartbeat";
 import { usePageMeta } from "../../hooks/usePageMeta";
 import { useSiteSettings } from "../../hooks/useSiteSettings";
 
@@ -101,6 +102,8 @@ const ChannelsPage = () => {
       return (await client.get(`/channels/${activeChannelSlug}`)).data?.channel || null;
     },
     enabled: Boolean(activeChannelSlug) && !authLoading,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const sources = detailData?.sources || [];
@@ -108,6 +111,12 @@ const ChannelsPage = () => {
   const activeSource = sources[safeServerIdx] || null;
   const activeUrl = activeSource?.url || "";
   const isDirectVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(activeUrl);
+
+  usePresenceHeartbeat({
+    matchSlug: activeChannelSlug ? `channel:${activeChannelSlug}` : "",
+    matchTitle: activeChannelMeta?.name ? `${activeChannelMeta.name} (Live TV)` : "",
+    isWatching: Boolean(activeUrl),
+  });
 
   const handleSelectChannel = (slugOrId) => {
     setServerIdx(0);
@@ -239,6 +248,7 @@ const ChannelsPage = () => {
                     key={activeUrl}
                     src={activeUrl}
                     title={detailData?.name || "Live Channel"}
+                    loading="eager"
                     className="h-full w-full border-0"
                     allow="autoplay; fullscreen; encrypted-media; picture-in-picture; accelerometer; clipboard-write; gyroscope"
                     allowFullScreen

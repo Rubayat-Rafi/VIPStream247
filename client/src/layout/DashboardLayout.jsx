@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Outlet } from "react-router";
 import { useApp } from "../context/AppContext";
 import { useAxiosSecure } from "../hooks/useAxiosSecure";
+import axiosPublic from "../hooks/useAxiosPublic";
+import { sendPresenceLeave } from "../hooks/usePresenceHeartbeat";
 import { useSiteSettings } from "../hooks/useSiteSettings";
 import { usePageMeta } from "../hooks/usePageMeta";
 import NotFoundPage from "../pages/NotFound/NotFoundPage";
@@ -113,9 +115,13 @@ const DashboardLayout = () => {
     queryKey: ["admin-live-overview"],
     queryFn: async () => (await axiosSecure.get("/admin/live-overview")).data,
     enabled: Boolean(isAdmin),
-    refetchInterval: 15000,
+    refetchInterval: 10000,
     refetchIntervalInBackground: false,
   });
+
+  useEffect(() => {
+    sendPresenceLeave(axiosPublic.defaults.baseURL);
+  }, []);
 
   const markReadMutation = useMutation({
     mutationFn: () => axiosSecure.patch("/admin/notifications/read-all"),

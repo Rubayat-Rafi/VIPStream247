@@ -1750,7 +1750,7 @@ async function uploadImageToCdn(req, res) {
 // Live Presence, Overview Analytics & Notifications
 async function getLiveOverview(_req, res) {
   const db = getDb();
-  const [users, matches, settings] = await Promise.all([
+  const [users, matches, settings, presence] = await Promise.all([
     db
       .collection("users")
       .find(
@@ -1779,6 +1779,7 @@ async function getLiveOverview(_req, res) {
       )
       .toArray(),
     db.collection("site_settings").findOne({ _id: "default" }),
+    getLivePresence(db),
   ]);
 
   const defaultDurationHours = Number(settings?.matchDurationHours) || 3;
@@ -1803,11 +1804,18 @@ async function getLiveOverview(_req, res) {
     }
 
     const revs = Array.isArray(u.revenues) ? u.revenues : [];
-    for (const r of revs) {
+    const paidRevs = revs.filter((r) => {
       const amt = Number(r?.amount);
-      if (Number.isFinite(amt)) totalRevenue += amt;
+      return Number.isFinite(amt) && amt > 0;
+    });
+    for (const r of paidRevs) {
+      totalRevenue += Number(r.amount);
     }
-    totalSubscriptions += revs.length > 0 ? revs.length : u.hasPass || u.planExpiresAt ? 1 : 0;
+    if (paidRevs.length > 0) {
+      totalSubscriptions += paidRevs.length;
+    } else if (revs.length === 0 && (u.hasPass || u.planExpiresAt)) {
+      totalSubscriptions += 1;
+    }
   }
 
   // Last 7 days signup & subscribed counts (UTC-aligned)
@@ -1824,13 +1832,41 @@ async function getLiveOverview(_req, res) {
     bucketMap.set(key, entry);
   }
 
+  const toUtcDateKey = (val) => {
+    if (!val) return null;
+    const d = new Date(val);
+    return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : null;
+  };
+
   for (const u of users) {
-    if (!u.createdAt) continue;
-    const key = new Date(u.createdAt).toISOString().slice(0, 10);
-    const bucket = bucketMap.get(key);
-    if (bucket) {
-      bucket.signups += 1;
-      if (u.hasPass) bucket.subscribed += 1;
+    const signupKey = toUtcDateKey(u.createdAt);
+    if (signupKey) {
+      const bucket = bucketMap.get(signupKey);
+      if (bucket) {
+        bucket.signups += 1;
+      }
+    }
+
+    const revs = Array.isArray(u.revenues) ? u.revenues : [];
+    const paidRevs = revs.filter((r) => {
+      const amt = Number(r?.amount);
+      return Number.isFinite(amt) && amt > 0;
+    });
+    if (paidRevs.length > 0) {
+      for (const r of paidRevs) {
+        const subKey = toUtcDateKey(r.date || u.createdAt);
+        if (!subKey) continue;
+        const bucket = bucketMap.get(subKey);
+        if (bucket) bucket.subscribed += 1;
+      }
+    } else if (
+      revs.length === 0 &&
+      u.hasPass &&
+      (!u.planExpiresAt || new Date(u.planExpiresAt) > now) &&
+      signupKey
+    ) {
+      const bucket = bucketMap.get(signupKey);
+      if (bucket) bucket.subscribed += 1;
     }
   }
 
@@ -1888,7 +1924,7 @@ async function getLiveOverview(_req, res) {
     .slice(0, 6);
 
   return res.json({
-    presence: getLivePresence(),
+    presence,
     analytics: {
       dailySignups: dayBuckets,
       revenueTotal: Number(totalRevenue.toFixed(2)),

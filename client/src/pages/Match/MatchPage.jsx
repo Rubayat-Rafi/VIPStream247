@@ -44,19 +44,6 @@ function TeamLogo({ src, name, size = "lg" }) {
   );
 }
 
-function buildAutoplayUrl(rawUrl) {
-  if (!rawUrl) return "";
-  try {
-    const u = new URL(rawUrl);
-    if (!u.searchParams.has("autoplay")) {
-      u.searchParams.set("autoplay", "1");
-    }
-    return u.toString();
-  } catch {
-    return rawUrl;
-  }
-}
-
 function PlanPerks() {
   return (
     <div className="flex flex-col flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] sm:text-xs text-slate-200">
@@ -125,15 +112,18 @@ const MatchPage = () => {
       return res.data?.event || null;
     },
     enabled: Boolean(slug) && !authLoading,
-    staleTime: 5 * 1000,
-    refetchInterval: 10 * 1000,
-    refetchOnWindowFocus: true,
+    staleTime: 60 * 1000,
+    refetchInterval: (query) => {
+      const ev = query.state.data;
+      if (!ev || ev.isFinished) return false;
+      const hasSources = Array.isArray(ev.sources) && ev.sources.length > 0;
+      if (hasSources) return false;
+      if (hasActivePass) return 15 * 1000;
+      if (!isUserLoggedIn && ev.trial?.enabled && !ev.trial?.used) return 15 * 1000;
+      return false;
+    },
+    refetchOnWindowFocus: false,
   });
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const countdown = event ? formatCountdown(event, now) : null;
   const countdownEnded = Boolean(event) && countdown === null;
@@ -174,13 +164,21 @@ const MatchPage = () => {
   const canPlayStream = Boolean(
     !isGameOver && countdownEnded && sources.length > 0 && (hasActivePass || canPlayGuestTrial)
   );
+
+  const needsFastTick = Boolean(event && !isGameOver && (!countdownEnded || canPlayGuestTrial));
+  useEffect(() => {
+    const intervalMs = needsFastTick ? 1000 : 60 * 1000;
+    const timer = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(timer);
+  }, [needsFastTick]);
+
   const rawServerParam = Number(searchParams.get("server"));
   const safeServerIdx =
     sources.length > 0 && Number.isInteger(rawServerParam) && rawServerParam >= 1 && rawServerParam <= sources.length
       ? rawServerParam - 1
       : 0;
   const activeUrl = sources[safeServerIdx]?.url || "";
-  const iframeSrc = buildAutoplayUrl(activeUrl);
+  const iframeSrc = activeUrl;
 
   useEffect(() => {
     if (sources.length === 0) return;
@@ -307,6 +305,7 @@ const MatchPage = () => {
                         key={iframeSrc}
                         src={iframeSrc}
                         title={event.strEvent}
+                        loading="eager"
                         className="h-full w-full border-0"
                         allow="autoplay; fullscreen; encrypted-media; picture-in-picture; accelerometer; clipboard-write; gyroscope"
                         allowFullScreen

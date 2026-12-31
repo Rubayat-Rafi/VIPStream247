@@ -212,6 +212,8 @@ async function connectMongo() {
     db.collection("channels").createIndex({ slug: 1 }),
     db.collection("guest_trials").createIndex({ deviceId: 1 }),
     db.collection("guest_trials").createIndex({ ipHash: 1 }),
+    db.collection("live_presence").createIndex({ visitorId: 1 }, { unique: true }),
+    db.collection("live_presence").createIndex({ lastSeen: 1 }, { expireAfterSeconds: 120 }),
   ]);
 
   // One-time cleanup: merge any legacy custom_streams into matches and drop custom_streams

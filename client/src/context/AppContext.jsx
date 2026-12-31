@@ -77,15 +77,20 @@ export function AppProvider({ children }) {
     if (!token) return undefined;
 
     let cancelled = false;
+    let lastRefreshAt = 0;
     const refreshUser = (isInitial = false) => {
       const currentToken = localStorage.getItem("centgo_token");
       if (!currentToken) return;
+      lastRefreshAt = Date.now();
       axiosPublic
         .get("/me", { headers: { Authorization: `Bearer ${currentToken}` } })
         .then((res) => {
           if (cancelled) return;
           if (res.data?.user) {
-            setUser(res.data.user);
+            const nextUser = res.data.user;
+            setUser((prev) =>
+              JSON.stringify(prev) === JSON.stringify(nextUser) ? prev : nextUser
+            );
           } else {
             localStorage.removeItem("centgo_token");
             setUser(null);
@@ -107,8 +112,12 @@ export function AppProvider({ children }) {
     if (authLoading) {
       refreshUser(true);
     }
-    const interval = setInterval(() => refreshUser(false), 15000);
-    const onFocus = () => refreshUser(false);
+    const interval = setInterval(() => refreshUser(false), 60 * 1000);
+    const onFocus = () => {
+      if (Date.now() - lastRefreshAt >= 30 * 1000) {
+        refreshUser(false);
+      }
+    };
     window.addEventListener("focus", onFocus);
 
     return () => {

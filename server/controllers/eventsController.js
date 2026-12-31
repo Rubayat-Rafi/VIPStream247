@@ -134,7 +134,10 @@ async function listEvents(req, res) {
 async function getEventDetail(req, res) {
   cache.setPrivateNoStore(res);
   const db = getDb();
-  const match = await db.collection("matches").findOne({ slug: req.params.slug });
+  const [match, settings] = await Promise.all([
+    db.collection("matches").findOne({ slug: req.params.slug }),
+    db.collection("site_settings").findOne({ _id: "default" }),
+  ]);
   const isAdmin = req.user?.role === "admin";
 
   if (!match || (!match.isPublished && !isAdmin)) {
@@ -147,7 +150,6 @@ async function getEventDetail(req, res) {
       ? [{ label: "Server 1", url: match.embedUrl }]
       : [];
 
-  const settings = await db.collection("site_settings").findOne({ _id: "default" });
   const durationHours =
     Number(match.durationHours) || Number(settings?.matchDurationHours) || 3;
 
