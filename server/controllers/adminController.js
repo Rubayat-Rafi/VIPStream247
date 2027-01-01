@@ -353,6 +353,19 @@ async function importMatches(req, res) {
   const now = new Date();
   let importedCount = 0;
   let mirroredLogosCount = 0;
+  let assignedChannelCount = 0;
+
+  const rawChannels = await db
+    .collection("channels")
+    .find({ isHidden: { $ne: true } })
+    .toArray();
+  const validChannels = rawChannels
+    .map((ch) => ({
+      name: String(ch.name || "").trim(),
+      category: String(ch.category || "all").trim(),
+      sources: normalizeSources(ch.sources, ch.url),
+    }))
+    .filter((ch) => ch.sources.length > 0);
 
   for (const item of incoming) {
     if (!item || (!item.slug && !item.strEvent && !item.strHomeTeam)) continue;
@@ -415,14 +428,35 @@ async function importMatches(req, res) {
       setFields.backgroundUrl = bgRes.url;
     }
 
+    let defaultSources = [];
+    let defaultEmbedUrl = "";
+    if (!existingMatch && validChannels.length > 0) {
+      const sportPool = validChannels.filter(
+        (ch) => ch.category === setFields.sport || ch.category === "all"
+      );
+      const pool = sportPool.length > 0 ? sportPool : validChannels;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      defaultSources = picked.sources.map((s, idx) => ({
+        label:
+          picked.sources.length === 1
+            ? picked.name || s.label || "Server 1"
+            : `${picked.name ? `${picked.name} - ` : ""}${s.label || `Server ${idx + 1}`}`,
+        url: s.url,
+      }));
+      defaultEmbedUrl = defaultSources[0]?.url || "";
+      if (defaultSources.length > 0) {
+        assignedChannelCount += 1;
+      }
+    }
+
     await matchesCol.updateOne(
       { slug },
       {
         $set: setFields,
         $setOnInsert: {
           ...(bgRes.url ? {} : { backgroundUrl: "" }),
-          sources: [],
-          embedUrl: "",
+          sources: defaultSources,
+          embedUrl: defaultEmbedUrl,
           createdAt: now,
         },
       },
@@ -434,7 +468,9 @@ async function importMatches(req, res) {
   cache.invalidatePrefix("events:");
   cache.invalidatePrefix("search:");
 
-  return res.status(201).json({ ok: true, importedCount, mirroredLogosCount });
+  return res
+    .status(201)
+    .json({ ok: true, importedCount, mirroredLogosCount, assignedChannelCount });
 }
 
 async function createCustomMatch(req, res) {
